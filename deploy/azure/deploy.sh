@@ -51,8 +51,17 @@ git checkout --detach --force "$TARGET_COMMIT"
 install -D -m 0644 deploy/azure/satellys.service /etc/systemd/system/satellys.service
 systemctl daemon-reload
 systemctl restart "$SERVICE_NAME"
-sleep 2
-curl --fail --silent --show-error http://127.0.0.1:8000/api/health >/dev/null
+healthy=false
+for _ in $(seq 1 15); do
+  if curl --fail --silent --show-error http://127.0.0.1:8000/api/health >/dev/null; then
+    healthy=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$healthy" != true ]]; then
+  false
+fi
 trap - ERR
 
 printf '%s\n' "$TARGET_COMMIT" > "$BACKUP_ROOT/current-git-revision.txt"
