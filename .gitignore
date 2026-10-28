@@ -8,3 +8,6 @@ venv/
 *.py[cod]
 *.log
 .DS_Store
+
+# SSH private keys
+*.pem

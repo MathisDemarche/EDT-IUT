@@ -33,7 +33,8 @@ python3 -m venv "${APP_DIR}/.venv"
 DEPLOY_USER=$(stat -c '%U' "${APP_DIR}")
 chown -R "${DEPLOY_USER}:${SERVICE_USER}" "${APP_DIR}"
 chmod -R o-rwx "${APP_DIR}"
-find "${APP_DIR}" -type d -exec chmod g+s {} +
+find "${APP_DIR}" -type d -exec chmod g+rx,g+s {} +
+find "${APP_DIR}" -type f -exec chmod g+r {} +
 install -D -m 0644 "${APP_DIR}/deploy/azure/satellys.service" /etc/systemd/system/satellys.service
 systemctl daemon-reload
 systemctl enable --now satellys.service
