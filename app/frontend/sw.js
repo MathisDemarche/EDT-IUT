@@ -1,8 +1,5 @@
-const CACHE_NAME = 'satellys-shell-v10';
+const CACHE_NAME = 'satellys-shell-v11';
 const SHELL = [
-  './',
-  './index.html',
-  './edt_final_satellys_semaine_42.html',
   './manifest.json',
   './icons/icon-192.svg',
   './icons/icon-512.svg'
@@ -26,21 +23,8 @@ self.addEventListener('fetch', event => {
   const requestUrl = new URL(event.request.url);
   if (requestUrl.pathname.includes('/api/')) return;
 
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      caches.match(event.request).then(cached => {
-        const network = fetch(event.request).then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-          }
-          return response;
-        });
-        return cached || network;
-      }).catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
+  // Let the browser perform top-level navigations so HTTP authentication is enforced.
+  if (event.request.mode === 'navigate') return;
 
   event.respondWith(
     fetch(event.request).then(response => {

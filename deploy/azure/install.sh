@@ -20,7 +20,7 @@ if ! command -v apt-get >/dev/null 2>&1; then
 fi
 
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-venv ca-certificates
+DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-venv ca-certificates curl git
 
 if ! id -u "${SERVICE_USER}" >/dev/null 2>&1; then
   useradd --system --home-dir /var/lib/satellys --create-home --shell /usr/sbin/nologin "${SERVICE_USER}"
@@ -36,6 +36,7 @@ chmod -R o-rwx "${APP_DIR}"
 find "${APP_DIR}" -type d -exec chmod g+rx,g+s {} +
 find "${APP_DIR}" -type f -exec chmod g+r {} +
 install -D -m 0644 "${APP_DIR}/deploy/azure/satellys.service" /etc/systemd/system/satellys.service
+chmod 0750 "${APP_DIR}/deploy/azure/deploy.sh" "${APP_DIR}/deploy/azure/restore.sh"
 systemctl daemon-reload
 systemctl enable --now satellys.service
 

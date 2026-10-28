@@ -4,11 +4,13 @@ import hashlib
 import ipaddress
 import os
 import re
+import secrets
 import quopri
 import threading
 import time
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import SimpleCookie
 from urllib.parse import quote
 
 import requests
@@ -30,6 +32,10 @@ EDT_URL = BASE_URL + "gpu/index.php"
 ICAL_URL = BASE_URL + "gpu/gpu2vcs.php"
 CALYPSO_URL = "https://iut-notes.calypso.univ-lr.fr"
 SESSION_TTL = 600
+BROWSER_SESSION_TTL = 12 * 60 * 60
+BROWSER_SESSION_COOKIE = "__Host-satellys_session"
+browser_sessions = {}
+browser_sessions_lock = threading.RLock()
 SCHEDULE_TTL = 300
 ABSENCE_TTL = 300
 NOTES_TTL = 300
@@ -87,6 +93,62 @@ class SatellysHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
+    def _browser_session_token(self):
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+        except Exception:
+            return ""
+        item = cookie.get(BROWSER_SESSION_COOKIE)
+        return item.value if item else ""
+
+    def _get_browser_session(self):
+        token = self._browser_session_token()
+        if not token:
+            return {}
+        now = time.monotonic()
+        with browser_sessions_lock:
+            state = browser_sessions.get(token)
+            if not state or state.get("expires_at", 0) <= now:
+                browser_sessions.pop(token, None)
+                self.pending_cookie = f"{BROWSER_SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
+                return {}
+            state["expires_at"] = now + BROWSER_SESSION_TTL
+            self.pending_cookie = f"{BROWSER_SESSION_COOKIE}={token}; Path=/; Max-Age={BROWSER_SESSION_TTL}; Secure; HttpOnly; SameSite=Strict"
+            return dict(state)
+
+    def _save_browser_session(self, student_number=None, password=None, calypso_username=None, calypso_password=None):
+        existing = self._get_browser_session()
+        token = self._browser_session_token()
+        if not token or not existing:
+            token = secrets.token_urlsafe(32)
+        state = {key: existing.get(key, "") for key in ("numeroEtudiant", "password", "calypsoUsername", "calypsoPassword")}
+        values = {
+            "numeroEtudiant": student_number,
+            "password": password,
+            "calypsoUsername": calypso_username,
+            "calypsoPassword": calypso_password,
+        }
+        for key, value in values.items():
+            if value is not None:
+                state[key] = value
+        state["expires_at"] = time.monotonic() + BROWSER_SESSION_TTL
+        with browser_sessions_lock:
+            expired = [key for key, value in browser_sessions.items() if value.get("expires_at", 0) <= time.monotonic()]
+            for key in expired:
+                browser_sessions.pop(key, None)
+            if token not in browser_sessions and len(browser_sessions) >= 256:
+                browser_sessions.pop(next(iter(browser_sessions)))
+            browser_sessions[token] = state
+        self.pending_cookie = f"{BROWSER_SESSION_COOKIE}={token}; Path=/; Max-Age={BROWSER_SESSION_TTL}; Secure; HttpOnly; SameSite=Strict"
+
+    def _clear_browser_session(self):
+        token = self._browser_session_token()
+        if token:
+            with browser_sessions_lock:
+                browser_sessions.pop(token, None)
+        self.pending_cookie = f"{BROWSER_SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
+
     def do_OPTIONS(self):
         origin = self.headers.get("Origin")
         if origin and origin not in self.allowed_origins():
@@ -107,7 +169,7 @@ class SatellysHandler(SimpleHTTPRequestHandler):
 
         origin = self.headers.get("Origin")
         if not origin:
-            return True
+            return False
         return origin in self.allowed_origins()
 
     def allowed_origins(self):
@@ -135,6 +197,21 @@ class SatellysHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         route = self.path.split("?", 1)[0]
+        if route == "/":
+            self.send_response(302)
+            self.send_header("Location", "/app/frontend/index.html")
+            self.end_headers()
+            return
+        if route == "/api/session":
+            state = self._get_browser_session()
+            authenticated = bool(state.get("numeroEtudiant") and state.get("password"))
+            self.send_json(200, {
+                "authenticated": authenticated,
+                "numeroEtudiant": state.get("numeroEtudiant", "") if authenticated else "",
+                "hasCalypso": bool(state.get("calypsoUsername") and state.get("calypsoPassword")),
+                "calypsoUsername": state.get("calypsoUsername", ""),
+            })
+            return
         if route == "/api/health":
             self.send_json(200, {
                 "ok": True,
@@ -152,7 +229,7 @@ class SatellysHandler(SimpleHTTPRequestHandler):
             "/api/izly/sync",
             "/api/izly/logout",
         )
-        if route not in ("/api/emploi-du-temps", "/api/absences", "/api/notes", *izly_routes):
+        if route not in ("/api/emploi-du-temps", "/api/absences", "/api/notes", "/api/session/logout", *izly_routes):
             self.send_error(404, "Route inconnue")
             return
         if self.headers.get_content_type() != "application/json":
@@ -174,6 +251,11 @@ class SatellysHandler(SimpleHTTPRequestHandler):
             if not isinstance(request_data, dict):
                 self.send_json(400, {"error": "Le corps JSON doit être un objet."})
                 return
+            if route == "/api/session/logout":
+                self._clear_browser_session()
+                self.send_json(200, {"ok": True})
+                return
+            browser_state = self._get_browser_session()
             if route in izly_routes:
                 try:
                     if route == "/api/izly/login":
@@ -200,10 +282,13 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                     self.send_json(400, {"error": str(error)})
                 return
 
-            student_number = str(request_data.get("numeroEtudiant", "")).strip()
-            password = str(request_data.get("password", ""))
-            calypso_username = str(request_data.get("calypsoUsername", "")).strip()
-            calypso_password = str(request_data.get("calypsoPassword", ""))
+            student_number = str(request_data.get("numeroEtudiant", "") or browser_state.get("numeroEtudiant", "")).strip()
+            password = str(request_data.get("password", "") or browser_state.get("password", ""))
+            calypso_username = str(request_data.get("calypsoUsername", "") or browser_state.get("calypsoUsername", "")).strip()
+            calypso_password = str(request_data.get("calypsoPassword", "") or browser_state.get("calypsoPassword", ""))
+            if len(student_number) > 64 or len(password) > 1024 or len(calypso_username) > 256 or len(calypso_password) > 1024:
+                self.send_json(413, {"error": "Identifiants trop longs."})
+                return
             week = str(request_data.get("semaine", "42"))
             year = str(request_data.get("annee", "2026"))
             force_refresh = request_data.get("forceRefresh") is True
@@ -235,6 +320,12 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                         if len(notes_cache) >= 64:
                             notes_cache.pop(next(iter(notes_cache)))
                         notes_cache[notes_key] = (time.monotonic(), notes)
+                    self._save_browser_session(
+                        student_number if student_number and password else None,
+                        password if student_number and password else None,
+                        calypso_username,
+                        calypso_password,
+                    )
                 self.send_json(200, notes)
                 return
 
@@ -262,11 +353,15 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                         self.send_json(200, {"absences": cached_absences[1]})
                         return
                 absences = get_absences(student_number, password)
+                self._save_browser_session(student_number, password)
                 cache_put(absence_cache, absence_key, absences, ABSENCE_TTL)
                 self.send_json(200, {"absences": absences})
                 return
 
-            schedule_key = (student_number, week)
+            session, session_lock = get_session(student_number, password)
+            self._save_browser_session(student_number, password)
+            password_fingerprint = hashlib.sha256(password.encode("utf-8")).digest()
+            schedule_key = (student_number, password_fingerprint, week)
             now = time.monotonic()
             with session_cache_lock:
                 cached_schedule = schedule_cache.get(schedule_key)
@@ -274,7 +369,6 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                     self.send_json(200, {"events": cached_schedule[1]})
                     return
 
-            session, session_lock = get_session(student_number, password)
             with session_lock:
                 calendar = session.get(
                     ICAL_URL,
@@ -298,6 +392,10 @@ class SatellysHandler(SimpleHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        cookie = getattr(self, "pending_cookie", None)
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+            self.pending_cookie = None
         self.end_headers()
         self.wfile.write(body)
 

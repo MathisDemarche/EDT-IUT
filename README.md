@@ -73,7 +73,7 @@ python .\app\backend\proxy.py
 
 Les appels API ne sont pas mis en cache par le service worker : les données personnelles restent récupérées en ligne.
 
-## Hébergement personnel Azure (privé)
+## Hébergement Azure et restauration GitHub
 
 Le proxy Python doit rester en fonctionnement pour les notes et Izly. Le Pack
 GitHub Education donne accès à Azure for Students sous forme de crédits, pas à
@@ -146,15 +146,28 @@ Azure ; garde uniquement SSH restreint à ton adresse IP.
 8. Ouvre `https://NOM-DE-LA-VM.TON-TAILNET.ts.net/app/frontend/index.html` sur
    ton téléphone après avoir connecté Tailscale.
 
-Pour mettre à jour Satellys, fais `git pull` dans `/opt/satellys`, réinstalle
-les dépendances si `requirements.txt` a changé, puis relance le service :
+La VM utilise GitHub comme source de référence. Ne modifie pas les fichiers
+directement dans `/opt/satellys` : publie une version testée sur la branche
+`main`, puis lance le déploiement sur la VM :
 
 ```bash
-cd /opt/satellys
-git pull
-sudo /opt/satellys/.venv/bin/pip install -r requirements.txt
-sudo systemctl restart satellys
+sudo /opt/satellys/deploy/azure/deploy.sh
 ```
+
+Le script crée une copie de la configuration Nginx et du service dans
+`/var/backups/satellys`, télécharge `origin/main`, vérifie le Python, redémarre
+Satellys et contrôle `/api/health`. En cas d'échec, il revient automatiquement
+à la révision précédente.
+
+Pour restaurer une version précise :
+
+```bash
+git -C /opt/satellys log --oneline --all
+sudo /opt/satellys/deploy/azure/restore.sh COMMIT
+```
+
+La première conversion de la VM existante en clone Git est réalisée une seule
+fois ; ensuite ces deux commandes suffisent pour déployer ou restaurer.
 
 Les sessions Izly en mémoire expirent lors du redémarrage du service ;
 reconnecte Izly après une mise à jour.
