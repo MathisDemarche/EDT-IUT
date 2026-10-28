@@ -1,0 +1,9 @@
+{
+  "appId": "fr.iutlarochelle.satellyspro",
+  "appName": "Satellys Pro",
+  "webDir": "app/frontend",
+  "bundledWebRuntime": false,
+  "server": {
+    "cleartext": true
+  }
+}

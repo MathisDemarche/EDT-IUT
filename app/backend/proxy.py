@@ -1,0 +1,771 @@
+import json
+import base64
+import hashlib
+import ipaddress
+import os
+import re
+import quopri
+import threading
+import time
+from datetime import datetime
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import quote
+
+import requests
+from bs4 import BeautifulSoup
+
+from izly_client import (
+    IzlyClientError,
+    begin_login as begin_izly_login,
+    logout_session as logout_izly_session,
+    start_session as start_izly_session,
+    sync_session as sync_izly_session,
+)
+
+
+BASE_URL = "https://www.gpu-lr.fr/"
+LOGIN_URL = BASE_URL + "sat/index.php"
+POST_URL = BASE_URL + "sat/index.php?page_param=accueilsatellys.php"
+EDT_URL = BASE_URL + "gpu/index.php"
+ICAL_URL = BASE_URL + "gpu/gpu2vcs.php"
+CALYPSO_URL = "https://iut-notes.calypso.univ-lr.fr"
+SESSION_TTL = 600
+SCHEDULE_TTL = 300
+ABSENCE_TTL = 300
+NOTES_TTL = 300
+MAX_REQUEST_BYTES = 1024 * 1024
+ABSENCE_SCHEMA_VERSION = 2
+session_cache = {}
+schedule_cache = {}
+absence_cache = {}
+notes_cache = {}
+session_cache_lock = threading.Lock()
+COURSE_NAMES = {
+    "SYS1": "Systèmes d'exploitation",
+    "DEV1": "Initiation au développement",
+    "BD1": "Introduction aux bases de données",
+    "WEB1": "Développement d'interfaces web",
+    "GPO1": "Gestion de projet et des organisations",
+    "ECO1": "Économie",
+    "MD1": "Mathématiques discrètes",
+    "COM1": "Communication",
+    "ANG1": "Anglais",
+    "SAE1.5": "Recueil de besoins",
+    "SAE1.3": "Installation d'un poste pour le développement",
+    "ACCOMP": "Accompagnement",
+}
+
+
+class SatellysHandler(SimpleHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(30)
+
+    def translate_path(self, path):
+        requested = os.path.abspath(super().translate_path(path))
+        frontend_root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend"))
+        try:
+            if os.path.commonpath((frontend_root, requested)) == frontend_root:
+                return requested
+        except ValueError:
+            pass
+        return os.path.join(frontend_root, "__not_found__")
+
+    def list_directory(self, path):
+        self.send_error(404, "Ressource introuvable")
+        return None
+
+    def end_headers(self):
+        origin = self.headers.get("Origin")
+        if origin and origin in self.allowed_origins():
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        origin = self.headers.get("Origin")
+        if origin and origin not in self.allowed_origins():
+            self.send_json(403, {"error": "Origine non autorisée."})
+            return
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def izly_request_is_local(self):
+        try:
+            peer = ipaddress.ip_address(self.client_address[0].split("%", 1)[0])
+        except ValueError:
+            return False
+        if not (peer.is_private or peer.is_loopback):
+            return False
+
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        return origin in self.allowed_origins()
+
+    def allowed_origins(self):
+        hosts = {self.headers.get("Host", "")}
+        try:
+            peer = ipaddress.ip_address(self.client_address[0].split("%", 1)[0])
+        except ValueError:
+            peer = None
+        if peer and peer.is_loopback:
+            forwarded_host = self.headers.get("X-Forwarded-Host", "").split(",", 1)[0].strip()
+            if forwarded_host and "/" not in forwarded_host and "\\" not in forwarded_host:
+                hosts.add(forwarded_host)
+        origins = {"capacitor://localhost"}
+        for host in hosts:
+            if host:
+                origins.add(f"http://{host}")
+                origins.add(f"https://{host}")
+        return origins
+
+    def request_origin_is_allowed(self):
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        return origin in self.allowed_origins()
+
+    def do_GET(self):
+        route = self.path.split("?", 1)[0]
+        if route == "/api/health":
+            self.send_json(200, {
+                "ok": True,
+                "service": "satellys-proxy",
+                "timestamp": datetime.now().isoformat(timespec="seconds"),
+            })
+            return
+        super().do_GET()
+
+    def do_POST(self):
+        route = self.path.split("?", 1)[0]
+        izly_routes = (
+            "/api/izly/login",
+            "/api/izly/tokenize",
+            "/api/izly/sync",
+            "/api/izly/logout",
+        )
+        if route not in ("/api/emploi-du-temps", "/api/absences", "/api/notes", *izly_routes):
+            self.send_error(404, "Route inconnue")
+            return
+        if self.headers.get_content_type() != "application/json":
+            self.send_json(415, {"error": "Le proxy attend une requête JSON."})
+            return
+        if not self.request_origin_is_allowed():
+            self.send_json(403, {"error": "Origine non autorisée."})
+            return
+        if route in izly_routes and not self.izly_request_is_local():
+            self.send_json(403, {"error": "La synchronisation Izly est réservée au réseau privé local."})
+            return
+
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length < 0 or length > MAX_REQUEST_BYTES:
+                self.send_json(413, {"error": "Requête trop volumineuse."})
+                return
+            request_data = json.loads(self.rfile.read(length))
+            if not isinstance(request_data, dict):
+                self.send_json(400, {"error": "Le corps JSON doit être un objet."})
+                return
+            if route in izly_routes:
+                try:
+                    if route == "/api/izly/login":
+                        result = begin_izly_login(
+                            str(request_data.get("identifier", "")),
+                            str(request_data.get("password", "")),
+                        )
+                        self.send_json(200, result)
+                    elif route == "/api/izly/tokenize":
+                        handle, result = start_izly_session(
+                            str(request_data.get("identifier", "")),
+                            str(request_data.get("password", "")),
+                            str(request_data.get("activationUrl", "")),
+                        )
+                        result["sessionId"] = handle
+                        self.send_json(200, result)
+                    elif route == "/api/izly/sync":
+                        result = sync_izly_session(str(request_data.get("sessionId", "")))
+                        self.send_json(200, result)
+                    else:
+                        logout_izly_session(str(request_data.get("sessionId", "")))
+                        self.send_json(200, {"ok": True})
+                except IzlyClientError as error:
+                    self.send_json(400, {"error": str(error)})
+                return
+
+            student_number = str(request_data.get("numeroEtudiant", "")).strip()
+            password = str(request_data.get("password", ""))
+            calypso_username = str(request_data.get("calypsoUsername", "")).strip()
+            calypso_password = str(request_data.get("calypsoPassword", ""))
+            week = str(request_data.get("semaine", "42"))
+            year = str(request_data.get("annee", "2026"))
+            force_refresh = request_data.get("forceRefresh") is True
+
+            if route == "/api/notes":
+                if not calypso_username or not calypso_password:
+                    self.send_json(200, {
+                        "authenticated": False,
+                        "needs_credentials": True,
+                        "message": "Identifiants Calypso obligatoires.",
+                    })
+                    return
+                notes_key = (
+                    calypso_username,
+                    hashlib.sha256(calypso_password.encode("utf-8")).digest(),
+                )
+                now = time.monotonic()
+                with session_cache_lock:
+                    cached_notes = notes_cache.get(notes_key)
+                    if cached_notes and not force_refresh and now - cached_notes[0] < NOTES_TTL:
+                        self.send_json(200, cached_notes[1])
+                        return
+                notes = get_notes(calypso_username, calypso_password)
+                if notes.get("authenticated"):
+                    with session_cache_lock:
+                        expired = [key for key, value in notes_cache.items() if now - value[0] >= NOTES_TTL]
+                        for key in expired:
+                            notes_cache.pop(key, None)
+                        if len(notes_cache) >= 64:
+                            notes_cache.pop(next(iter(notes_cache)))
+                        notes_cache[notes_key] = (time.monotonic(), notes)
+                self.send_json(200, notes)
+                return
+
+            if not student_number or not password:
+                raise ValueError("Numéro étudiant et mot de passe Satellys obligatoires.")
+
+            if route == "/api/absences":
+                password_fingerprint = hashlib.sha256(
+                    password.encode("utf-8")
+                ).hexdigest()
+                absence_key = (
+                    student_number,
+                    password_fingerprint,
+                    year,
+                    ABSENCE_SCHEMA_VERSION,
+                )
+                now = time.monotonic()
+                with session_cache_lock:
+                    cached_absences = absence_cache.get(absence_key)
+                    if (
+                        not force_refresh
+                        and cached_absences
+                        and now - cached_absences[0] < ABSENCE_TTL
+                    ):
+                        self.send_json(200, {"absences": cached_absences[1]})
+                        return
+                absences = get_absences(student_number, password)
+                cache_put(absence_cache, absence_key, absences, ABSENCE_TTL)
+                self.send_json(200, {"absences": absences})
+                return
+
+            schedule_key = (student_number, week)
+            now = time.monotonic()
+            with session_cache_lock:
+                cached_schedule = schedule_cache.get(schedule_key)
+                if cached_schedule and now - cached_schedule[0] < SCHEDULE_TTL:
+                    self.send_json(200, {"events": cached_schedule[1]})
+                    return
+
+            session, session_lock = get_session(student_number, password)
+            with session_lock:
+                calendar = session.get(
+                    ICAL_URL,
+                    params={
+                        "semaine": week,
+                        "prof_etu": "ETU",
+                        "etudiant": student_number,
+                    },
+                    timeout=(5, 10),
+                )
+                calendar.raise_for_status()
+
+            events = parse_ical(calendar.content)
+            cache_put(schedule_cache, schedule_key, events, SCHEDULE_TTL)
+            self.send_json(200, {"events": events})
+        except (KeyError, ValueError, json.JSONDecodeError, requests.RequestException, RuntimeError) as error:
+            self.send_json(400, {"error": str(error)})
+
+    def send_json(self, status, data):
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def get_session(student_number, password):
+    cache_key = (student_number, hashlib.sha256(password.encode("utf-8")).digest())
+    now = time.monotonic()
+    with session_cache_lock:
+        expired = [key for key, value in session_cache.items() if now - value[0] >= SESSION_TTL]
+        for key in expired:
+            session_cache.pop(key)[1].close()
+        cached = session_cache.get(cache_key)
+        if cached and now - cached[0] < SESSION_TTL:
+            return cached[1], cached[2]
+
+    session = requests.Session()
+    payload = {
+        "util": student_number,
+        "acct_pass": password,
+        "modeconnect": "connect",
+    }
+    login_response = session.post(POST_URL, data=payload, timeout=(5, 15))
+    login_response.raise_for_status()
+    login_soup = BeautifulSoup(login_response.text, "html.parser")
+    login_form = login_soup.find("input", {"name": "acct_pass"})
+    if "sat/index.php" in login_response.url and login_form is not None:
+        raise RuntimeError("Identifiant ou mot de passe Satellys invalide.")
+
+    page_response = session.get(
+        EDT_URL,
+        params={"page_param": "fpetudiant.php"},
+        timeout=(5, 15),
+    )
+    page_response.raise_for_status()
+    page_soup = BeautifulSoup(page_response.text, "html.parser")
+    if page_soup.find("input", {"name": "acct_pass"}) is not None:
+        raise RuntimeError("La connexion Satellys a expiré ou a été refusée.")
+    with session_cache_lock:
+        if cache_key not in session_cache and len(session_cache) >= 64:
+            oldest_key = next(iter(session_cache))
+            session_cache.pop(oldest_key)[1].close()
+        session_cache[cache_key] = (now, session, threading.Lock())
+        return session, session_cache[cache_key][2]
+
+
+def cache_put(cache, key, value, ttl, max_entries=128):
+    now = time.monotonic()
+    with session_cache_lock:
+        expired = [cache_key for cache_key, entry in cache.items() if now - entry[0] >= ttl]
+        for cache_key in expired:
+            cache.pop(cache_key, None)
+        if key not in cache and len(cache) >= max_entries:
+            cache.pop(next(iter(cache)))
+        cache[key] = (now, value)
+
+
+def get_absences(student_number, password):
+    session, session_lock = get_session(student_number, password)
+    with session_lock:
+        page = session.get(
+            EDT_URL,
+            params={"page_param": "fpetudiant.php"},
+            timeout=(5, 10),
+        )
+        page.raise_for_status()
+        soup = BeautifulSoup(page.text, "html.parser")
+        form = soup.find("form", {"name": "entryform"})
+        if form is None:
+            raise RuntimeError("Formulaire des absences introuvable.")
+        payload = {
+            field.get("name"): field.get("value", "")
+            for field in form.find_all("input")
+            if field.get("name")
+        }
+        payload.update(onglet_actif="2", mode="select", etudiant=student_number)
+        absence_page = session.post(
+            f"{BASE_URL}gpu/index.php?page_param=fpetudiant.php",
+            data=payload,
+            timeout=(5, 10),
+        )
+        absence_page.raise_for_status()
+    return parse_absences(absence_page.text)
+
+
+def get_notes(username, password):
+    if not username or not password:
+        return {"authenticated": False, "message": "Identifiants Calypso obligatoires."}
+
+    session = requests.Session()
+    login_page = session.get(
+        f"{CALYPSO_URL}/services/doAuth.php",
+        timeout=(5, 15),
+    )
+    login_page.raise_for_status()
+    form = BeautifulSoup(login_page.text, "html.parser").find("form")
+    if form is None or not form.get("action"):
+        raise RuntimeError("Formulaire CAS Calypso introuvable.")
+    payload = {
+        field.get("name"): field.get("value", "")
+        for field in form.find_all("input")
+        if field.get("name")
+    }
+    payload.update(username=username, password=password)
+    authenticated_page = session.post(
+        form["action"],
+        data=payload,
+        allow_redirects=True,
+        timeout=(5, 15),
+    )
+    authenticated_page.raise_for_status()
+    if "authentification.univ-lr.fr" in authenticated_page.url:
+        return {
+            "authenticated": False,
+            "message": "Connexion Calypso refusée : identifiant ou mot de passe invalide.",
+        }
+    data = calypso_data(session, "dataPremièreConnexion")
+    if data.get("redirect") or data.get("erreur"):
+        return {
+            "authenticated": False,
+            "message": "Identifiant ou mot de passe Calypso invalide.",
+        }
+
+    semesters = data.get("semestres", [])
+    report = None
+    if semesters:
+        semester_id = semesters[-1].get("formsemestre_id")
+        if semester_id:
+            report = calypso_data(
+                session,
+                f"relevéEtudiant&semestre={semester_id}",
+            )
+    report_view = build_notes_view(report)
+    if report_view is not None:
+        report_view["student_avatar"] = get_calypso_avatar(session)
+    return {
+        "authenticated": True,
+        "semesters": semesters,
+        "report": report_view,
+        "diagnostic": {
+            "semesters_count": len(semesters),
+            "report_received": report_view is not None,
+            "data_keys": sorted(data.keys()),
+            "report_keys": sorted(report.keys()) if isinstance(report, dict) else [],
+        },
+    }
+
+
+def calypso_data(session, query):
+    response = session.post(
+        f"{CALYPSO_URL}/services/data.php?q={quote(query, safe='=&')}",
+        headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+        timeout=(5, 15),
+    )
+    response.raise_for_status()
+    content_type = response.headers.get("Content-Type", "").lower()
+    if "json" not in content_type:
+        if "authentification.univ-lr.fr" in response.url:
+            raise RuntimeError(
+                "La session Calypso a expiré. Reconnecte-toi avec tes identifiants universitaires."
+            )
+        raise RuntimeError(
+            f"Calypso a renvoyé une réponse HTML au lieu de JSON (HTTP {response.status_code})."
+        )
+    try:
+        return response.json()
+    except ValueError as error:
+        raise RuntimeError("Réponse JSON Calypso invalide.") from error
+
+
+def get_calypso_avatar(session):
+    response = session.get(
+        f"{CALYPSO_URL}/services/data.php",
+        params={"q": "getStudentPic"},
+        timeout=(5, 15),
+    )
+    if not response.ok or not response.headers.get("Content-Type", "").lower().startswith("image/"):
+        return ""
+    content_type = response.headers["Content-Type"].split(";", 1)[0]
+    return f"data:{content_type};base64,{base64.b64encode(response.content).decode('ascii')}"
+
+
+def build_notes_view(report):
+    if not isinstance(report, dict) or "relevé" not in report:
+        return None
+    releve = report["relevé"]
+    subjects = []
+    for group_name in ("ressources", "saes"):
+        for code, item in (releve.get(group_name) or {}).items():
+            evaluations = []
+            for evaluation in item.get("evaluations") or []:
+                note = evaluation.get("note") or {}
+                if note.get("value") not in (None, ""):
+                    evaluations.append({
+                        "description": evaluation.get("description") or "Évaluation",
+                        "value": note.get("value"),
+                        "coefficient": evaluation.get("coef"),
+                        "date": evaluation.get("date") or evaluation.get("date_debut") or "",
+                    })
+            average = weighted_average(
+                (evaluation.get("note", {}).get("value"), evaluation.get("coef"))
+                for evaluation in item.get("evaluations") or []
+            )
+            if average or evaluations:
+                subjects.append({
+                    "code": code,
+                    "title": item.get("titre") or code,
+                    "category": "SAE" if group_name == "saes" else "UE",
+                    "average": average,
+                    "evaluations": evaluations,
+                })
+    ues = []
+    for code, item in (releve.get("ues") or {}).items():
+        average = (item.get("moyenne") or {}).get("value")
+        ects = item.get("ECTS") or {}
+        ues.append({
+            "code": code,
+            "title": item.get("titre") or code,
+            "average": average,
+            "ects": ects.get("acquis"),
+            "ects_total": ects.get("total"),
+        })
+    semester = releve.get("semestre") or {}
+    graded_ues = [
+        ue for ue in ues
+        if parse_grade(ue["average"]) is not None
+    ]
+    missing_ues = [ue for ue in ues if parse_grade(ue["average"]) is None]
+    failed_ues = [
+        ue for ue in graded_ues
+        if parse_grade(ue["average"]) < 10
+    ]
+    computed_average = weighted_average(
+        (ue["average"], ue["ects_total"] or 1)
+        for ue in graded_ues
+    )
+    progression_status = "not_met" if failed_ues else "met"
+    rank = semester.get("rang") or {}
+    return {
+        "date": releve.get("date"),
+        "published": releve.get("publie"),
+        "formation": (releve.get("formation") or {}).get("titre"),
+        "student_name": (releve.get("etudiant") or {}).get("nomprenom"),
+        "student_photo_url": (releve.get("etudiant") or {}).get("photo_url"),
+        "general_average": computed_average,
+        "official_average": (semester.get("notes") or {}).get("value"),
+        "graded_ue_count": len(graded_ues),
+        "rank": rank.get("value"),
+        "rank_total": rank.get("total"),
+        "progression_status": progression_status,
+        "failed_ues": [ue["code"] for ue in failed_ues],
+        "missing_ues": [ue["code"] for ue in missing_ues],
+        "subjects": subjects,
+        "ues": ues,
+    }
+
+
+def parse_grade(value):
+    if value in (None, "", "~"):
+        return None
+    try:
+        return float(str(value).replace(",", "."))
+    except ValueError:
+        return None
+
+
+def weighted_average(values):
+    total = 0.0
+    weights = 0.0
+    for value, weight in values:
+        grade = parse_grade(value)
+        if grade is None:
+            continue
+        try:
+            numeric_weight = float(str(weight or "1").replace(",", "."))
+        except ValueError:
+            numeric_weight = 1.0
+        if numeric_weight <= 0:
+            continue
+        total += grade * numeric_weight
+        weights += numeric_weight
+    return f"{total / weights:.2f}" if weights else None
+
+
+def parse_absences(html):
+    soup = BeautifulSoup(html, "html.parser")
+    details = []
+    detail_date_pattern = re.compile(r"^\d{2}-\d{2}-\d{4}$")
+    for row in soup.find_all("tr"):
+        cells = [cell.get_text(" ", strip=True) for cell in row.find_all("td")]
+        if len(cells) < 5 or not detail_date_pattern.match(cells[0]):
+            continue
+        times = extract_times(cells[1])
+        if times:
+            module = cells[3]
+            details.append({
+                "date": normalize_date(cells[0]),
+                "start": normalize_satellys_time(times[0]),
+                "end": normalize_satellys_time(times[1]),
+                "type_cours": cells[2],
+                "module": module,
+                "ue": extract_ue(module),
+                "cours": extract_course_name(module),
+                "enseignant": cells[4],
+            })
+
+    absences = []
+    date_pattern = re.compile(r"^\d{2}-\d{2}-\d{4}\s+\d{1,2}h\d{2}$")
+    for row in soup.find_all("tr"):
+        cells = [cell.get_text(" ", strip=True) for cell in row.find_all("td")]
+        if len(cells) < 7 or not date_pattern.match(cells[0]):
+            continue
+        start_raw = extract_datetime_time(cells[0])
+        end_raw = extract_datetime_time(cells[1])
+        if not start_raw or not end_raw:
+            continue
+        start_time = normalize_satellys_time(start_raw)
+        end_time = normalize_satellys_time(end_raw)
+        date_key = normalize_date(cells[0][:10])
+        detail = next(
+            (
+                item for item in details
+                if item["date"] == date_key
+                and item["start"] == start_time
+                and item["end"] == end_time
+            ),
+            {},
+        )
+        absences.append({
+                "debut": cells[0],
+                "fin": cells[1],
+                "date": format_absence_date(cells[0]),
+                "heure_debut": start_time,
+                "heure_fin": end_time,
+                "duree": format_duration(start_time, end_time),
+                "type_cours": detail.get("type_cours", ""),
+                "module": detail.get("module", ""),
+                "ue": detail.get("ue", ""),
+                "cours": detail.get("cours", ""),
+                "enseignant": detail.get("enseignant", ""),
+                "absence": cells[2] == "X",
+                "retard": cells[3] == "X",
+                "justifiee": cells[4] == "X",
+                "motif": cells[6] or "",
+            })
+    return absences
+
+
+def extract_ue(module):
+    match = re.search(r"\bUE\s*([A-Z0-9][A-Z0-9._ -]*)", module, re.IGNORECASE)
+    if not match:
+        return ""
+    value = re.sub(r"\s+", " ", match.group(1)).strip(" -")
+    return f"UE {value}" if value else ""
+
+
+def extract_course_name(module):
+    normalized = module.upper()
+    for code, name in COURSE_NAMES.items():
+        if re.search(rf"\b{re.escape(code)}\b", normalized):
+            return name
+    value = re.sub(r"^\s*UE\s*(?:S\d+\s*)?", "", module, flags=re.IGNORECASE)
+    return value.strip(" -") or module
+
+
+def extract_times(value):
+    matches = re.findall(r"\b(\d{1,2})\s*h\s*(\d{2})\b", value, re.IGNORECASE)
+    if len(matches) < 2:
+        return None
+    return (f"{int(matches[0][0]):02d}h{matches[0][1]}", f"{int(matches[1][0]):02d}h{matches[1][1]}")
+
+
+def normalize_date(value):
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def extract_datetime_time(value):
+    match = re.search(r"\b\d{1,2}\s*h\s*\d{2}\b", value, re.IGNORECASE)
+    return match.group(0) if match else ""
+
+
+def normalize_satellys_time(value):
+    match = re.search(r"(\d{1,2})\s*h\s*(\d{2})", value, re.IGNORECASE)
+    return f"{int(match.group(1)):02d}:{match.group(2)}" if match else ""
+
+
+def format_absence_date(value):
+    date = datetime.strptime(value, "%d-%m-%Y %Hh%M")
+    months = (
+        "janvier", "février", "mars", "avril", "mai", "juin",
+        "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+    )
+    return f"{date.day:02d} {months[date.month - 1]} {date.year}"
+
+
+def format_absence_time(value):
+    return datetime.strptime(value, "%d-%m-%Y %Hh%M").strftime("%H:%M")
+
+
+def format_duration(start, end):
+    start_minutes = int(start[:2]) * 60 + int(start[3:])
+    end_minutes = int(end[:2]) * 60 + int(end[3:])
+    duration = max(0, end_minutes - start_minutes)
+    return f"{duration // 60}h{duration % 60:02d}"
+
+
+def parse_ical(calendar):
+    text = calendar.decode("utf-8-sig", errors="replace")
+    lines = re.sub(r"\r?\n[ \t]", "", text).splitlines()
+    events = []
+    current = None
+    for line in lines:
+        if line == "BEGIN:VEVENT":
+            current = {}
+            continue
+        if line == "END:VEVENT":
+            if current is not None:
+                events.append(current)
+            current = None
+            continue
+        if current is None or ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        key = key.split(";", 1)[0]
+        current[key] = unescape_ical(value)
+
+    return [
+        {
+            "uid": event.get("UID", ""),
+            "summary": event.get("SUMMARY", "Cours"),
+            "location": event.get("LOCATION", "IUT"),
+            "description": parse_description(event.get("DESCRIPTION", "")),
+            "dtstart": event.get("DTSTART", ""),
+            "dtend": event.get("DTEND", ""),
+        }
+        for event in events
+    ]
+
+
+def unescape_ical(value):
+    return quopri.decodestring(value).decode("utf-8", errors="replace").replace(
+        "\\n", "\n"
+    ).replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
+
+
+def parse_description(value):
+    salle = re.search(r"Salle:(.*?)\s+Prof:", value)
+    prof = re.search(r"Prof:(.*?)\s+Spe:", value)
+    spe = re.search(r"Spe:(.*?)(?:\\{2,}|$)", value)
+    return {
+        "Salle": salle.group(1).strip() if salle else "",
+        "Prof": prof.group(1).strip() if prof else "",
+        "Spe": spe.group(1).strip() if spe else "",
+    }
+
+
+if __name__ == "__main__":
+    project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    os.chdir(project_root)
+    host = os.environ.get("SATELLYS_HOST", "0.0.0.0")
+    port = int(os.environ.get("SATELLYS_PORT", "8000"))
+    server = ThreadingHTTPServer((host, port), SatellysHandler)
+    print(
+        "Satellys disponible sur "
+        f"http://localhost:{port}/app/frontend/index.html "
+        f"(écoute : {host}:{port})"
+    )
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nArrêt du serveur.")
+        server.server_close()

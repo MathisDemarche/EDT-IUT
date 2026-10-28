@@ -1,0 +1,21 @@
+{
+  "name": "satellys-pro",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Application Satellys pour l'IUT de La Rochelle",
+  "scripts": {
+    "serve": "python app/backend/proxy.py",
+    "check:python": "python -m py_compile app/backend/proxy.py app/backend/izly_client.py tools/generate_schedule.py bots/ticket_panel.py",
+    "check:web": "node scripts/check-frontend.js",
+    "pwa:check": "npm run check:python && npm run check:web",
+    "cap:sync": "cap sync",
+    "cap:open:ios": "cap open ios"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.4.3"
+  }
+}

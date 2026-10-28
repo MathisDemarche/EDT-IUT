@@ -1,0 +1,34 @@
+[Unit]
+Description=Satellys private student portal
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=satellys
+Group=satellys
+WorkingDirectory=/opt/satellys
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=SATELLYS_HOST=127.0.0.1
+Environment=SATELLYS_PORT=8000
+ExecStart=/opt/satellys/.venv/bin/python /opt/satellys/app/backend/proxy.py
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadOnlyPaths=/opt/satellys
+
+[Install]
+WantedBy=multi-user.target

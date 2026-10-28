@@ -1,0 +1,31 @@
+const fs = require('fs');
+const path = require('path');
+
+const frontend = path.join(__dirname, '..', 'app', 'frontend');
+const required = [
+  'edt_final_satellys_semaine_42.html',
+  'index.html',
+  'manifest.json',
+  'sw.js',
+  'icons/icon-192.svg',
+  'icons/icon-512.svg'
+];
+
+for (const relativePath of required) {
+  const absolutePath = path.join(frontend, relativePath);
+  if (!fs.existsSync(absolutePath)) {
+    throw new Error(`Ressource frontend manquante : ${relativePath}`);
+  }
+}
+
+const html = fs.readFileSync(
+  path.join(frontend, 'edt_final_satellys_semaine_42.html'),
+  'utf8'
+);
+for (const marker of ['manifest.json', 'sw.js', '/api/health', '/api/notes', '/api/absences', 'mon-espace.izly.fr', 'Générer le QR', 'Voir l’historique', 'QR arbitraire']) {
+  if (!html.includes(marker)) {
+    throw new Error(`Référence frontend manquante : ${marker}`);
+  }
+}
+
+console.log('Frontend PWA: ok');
