@@ -742,23 +742,45 @@ def parse_gpu_profile(html):
         return value if 1 < len(value) <= maximum else ""
 
     profile = {"name": "", "studentClass": ""}
+    visible_text = clean(soup.get_text(" ", strip=True))
+
+    # GPU identifies the current student and groups in a compact block such as:
+    # "237624 DEMARCHE Mathis" and "PromoS1 - S1_C - S1_C2".
+    gpu_student = soup.find("input", {"name": "etudiant"})
+    if gpu_student:
+        student_container = gpu_student.parent
+        student_text = clean(student_container.get_text(" ", strip=True)) if student_container else ""
+        name_match = re.search(
+            r"\b\d{4,}\s+([A-ZÀ-ÖØ-Ý][A-ZÀ-ÖØ-Ý'’\-]+\s+[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+)\b",
+            student_text,
+        )
+        if name_match:
+            profile["name"] = acceptable(name_match.group(1))
+
+    group_text_match = re.search(r"\binscrit\s+dans\s+les\s+groupes?\b[^:]*:\s*(.+)", visible_text, re.IGNORECASE)
+    if group_text_match:
+        group_codes = re.findall(r"\bS\d+_([A-Z]+\d*)\b", group_text_match.group(1), re.IGNORECASE)
+        numbered_groups = [code.upper() for code in group_codes if re.search(r"\d", code)]
+        if numbered_groups:
+            profile["studentClass"] = numbered_groups[-1]
+
     selectors = (
         "[name*='classe' i]", "[id*='classe' i]", "[name*='groupe' i]", "[id*='groupe' i]",
         "[class*='classe' i]", "[class*='groupe' i]",
     )
-    for selector in selectors:
-        for element in soup.select(selector):
-            value = acceptable(element.get("value") or element.get("data-value") or element.get_text(" ", strip=True), 40)
-            if value and not re.search(r"^(classe|groupe|promotion)$", value, re.IGNORECASE):
-                profile["studentClass"] = value
+    if not profile["studentClass"]:
+        for selector in selectors:
+            for element in soup.select(selector):
+                value = acceptable(element.get("value") or element.get("data-value") or element.get_text(" ", strip=True), 40)
+                if value and not re.search(r"^(classe|groupe|promotion)$", value, re.IGNORECASE):
+                    profile["studentClass"] = value
+                    break
+            if profile["studentClass"]:
                 break
-        if profile["studentClass"]:
-            break
 
-    visible_text = clean(soup.get_text(" ", strip=True))
     if not profile["studentClass"]:
         class_match = re.search(
-            r"\b(?:classe|groupe(?:\s+(?:TD|TP))?|promotion|promo)\s*(?:[:=\-]|est)\s*([A-Z]{1,5}\d{1,4}[A-Z]?)\b",
+            r"\b(?:classe|groupes?(?:\s+(?:TD|TP))?|promotion|promo)\s*(?:[:=\-]|est)\s*([A-Z]{1,5}\d{1,4}[A-Z]?)\b",
             visible_text,
             re.IGNORECASE,
         )
@@ -768,17 +790,18 @@ def parse_gpu_profile(html):
                 profile["studentClass"] = candidate
 
     name_selectors = (
-        "[name*='nomprenom' i]", "[id*='nomprenom' i]", "[name*='studentname' i]",
-        "[class*='nom' i]", "[class*='student-name' i]",
+        "[name='nomprenom' i]", "[id='nomprenom' i]", "[name='studentname' i]",
+        ".nom", ".student-name", "[data-student-name]",
     )
-    for selector in name_selectors:
-        for element in soup.select(selector):
-            value = acceptable(element.get("value") or element.get("data-value") or element.get_text(" ", strip=True))
-            if value and not re.search(r"^(nom|prénom|étudiant)$", value, re.IGNORECASE):
-                profile["name"] = value
+    if not profile["name"]:
+        for selector in name_selectors:
+            for element in soup.select(selector):
+                value = acceptable(element.get("value") or element.get("data-value") or element.get_text(" ", strip=True))
+                if value and not re.search(r"^(nom|prénom|étudiant)$", value, re.IGNORECASE):
+                    profile["name"] = value
+                    break
+            if profile["name"]:
                 break
-        if profile["name"]:
-            break
 
     if not profile["name"]:
         name_match = re.search(
