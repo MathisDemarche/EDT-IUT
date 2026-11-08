@@ -135,6 +135,26 @@
                 <!-- VUE COURS -->
                 <div x-show="activeTab === 'cours'" class="flex flex-col gap-3.5 w-full"
                     @touchstart="commencerGlissement($event)" @touchend="terminerGlissementJour($event)">
+                    <section x-show="prochainesEvaluations().length" class="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-amber-400/15 to-appcard p-4 shadow-lg">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-amber-200">À préparer</p>
+                                <h2 class="mt-1 text-sm font-extrabold text-white">Prochaines évaluations</h2>
+                            </div>
+                            <span class="rounded-full bg-amber-400/15 px-2 py-1 text-[10px] font-bold text-amber-100" x-text="prochainesEvaluations().length"></span>
+                        </div>
+                        <div class="mt-3 flex flex-col gap-2">
+                            <template x-for="evaluation in prochainesEvaluations()" :key="evaluation.code_brut">
+                                <button @click="allerAEvaluation(evaluation)" class="flex w-full items-center justify-between gap-3 rounded-2xl bg-slate-950/35 px-3 py-2 text-left transition hover:bg-slate-950/55">
+                                    <div class="min-w-0">
+                                        <p class="truncate text-xs font-extrabold text-white" x-text="evaluation.matiere"></p>
+                                        <p class="mt-0.5 text-[10px] text-slate-300" x-text="formatDateEvaluation(evaluation) + ' · ' + evaluation.heure"></p>
+                                    </div>
+                                    <span class="shrink-0 rounded-lg bg-amber-400 px-2 py-1 text-[9px] font-black text-slate-950" x-text="evaluation.evaluationType"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </section>
                     <div class="flex items-center justify-between rounded-xl px-1">
                         <button @click="changerSemaine(-1)" :disabled="loading" class="min-h-11 min-w-11 rounded-xl text-lg font-bold text-slate-300 disabled:opacity-40" aria-label="Semaine précédente">‹</button>
                         <p class="text-sm font-extrabold text-white" x-text="'Semaine ' + semaine"></p>
@@ -157,7 +177,7 @@
                              class="cursor-pointer rounded-2xl p-4 flex flex-col justify-between shadow-lg transition-transform hover:scale-[1.01] focus:outline-none focus:ring-2 focus:ring-teal-300 relative overflow-hidden"
                              :class="[
                                 c.type === 'Autonomie' ? 'bg-gradient-to-r from-[#00b4d8] to-teal-500 text-slate-950 font-semibold' : 'bg-appcard border text-white',
-                                c.isLive ? 'border-teal-400 ring-2 ring-teal-400/50' : 'border-slate-800'
+                                c.evaluation ? 'border-amber-400/70 ring-1 ring-amber-400/30' : (c.isLive ? 'border-teal-400 ring-2 ring-teal-400/50' : 'border-slate-800')
                              ]">
                             
                             <div class="flex justify-between items-center mb-2">
@@ -165,6 +185,9 @@
                                     <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-black/20 text-teal-300 backdrop-blur-sm" x-text="c.heure"></span>
                                     <template x-if="c.isLive">
                                         <span class="bg-red-500 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full animate-pulse tracking-wider">EN COURS 🔴</span>
+                                    </template>
+                                    <template x-if="c.evaluation">
+                                        <span class="bg-amber-400 text-slate-950 text-[9px] font-black px-2 py-0.5 rounded-full tracking-wider" x-text="c.evaluationType"></span>
                                     </template>
                                 </div>
                                 <span class="font-extrabold text-xs tracking-wider uppercase px-2.5 py-1 rounded-lg bg-black/20 backdrop-blur-sm" x-text="c.type"></span>
@@ -181,6 +204,7 @@
                                 </div>
                             </div>
                             <p class="mt-3 text-[10px] font-semibold opacity-60">Touchez le cours pour ajouter un devoir</p>
+                            <p x-show="c.evaluationReason" class="mt-1 text-[10px] font-semibold text-amber-200/90" x-text="c.evaluationReason"></p>
                         </div>
                     </template>
 
@@ -446,9 +470,19 @@
                         </div>
                     </template>
 
-                    <div class="flex flex-col gap-3" x-show="!devoirsLoading && devoirs.length">
-                        <template x-for="devoir in devoirs" :key="devoir.id">
-                            <article class="rounded-2xl border border-slate-800 bg-appcard p-4 shadow-lg transition" :class="devoir.completed ? 'opacity-60' : ''">
+                    <div class="flex flex-col gap-5" x-show="!devoirsLoading && devoirs.length">
+                        <template x-for="groupe in devoirsParMatiere()" :key="groupe.course">
+                            <section>
+                                <div class="mb-2 flex items-center justify-between gap-3 px-1">
+                                    <div class="min-w-0">
+                                        <h3 class="truncate text-sm font-extrabold text-white" x-text="groupe.course"></h3>
+                                        <p class="mt-0.5 text-[10px] text-slate-400" x-text="groupe.resume"></p>
+                                    </div>
+                                    <span class="shrink-0 rounded-full bg-teal-500/10 px-2 py-1 text-[10px] font-bold text-teal-300" x-text="groupe.pending + ' à faire'"></span>
+                                </div>
+                                <div class="flex flex-col gap-3">
+                                    <template x-for="devoir in groupe.items" :key="devoir.id">
+                                        <article class="rounded-2xl border border-slate-800 bg-appcard p-4 shadow-lg transition" :class="devoir.completed ? 'opacity-60' : ''">
                                 <div class="flex items-start gap-3">
                                     <button @click="basculerDevoir(devoir)" class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition" :class="devoir.completed ? 'border-teal-400 bg-teal-400 text-slate-950' : 'border-slate-500 text-transparent hover:border-teal-300'" :aria-label="devoir.completed ? 'Marquer le devoir à faire' : 'Marquer le devoir terminé'">✓</button>
                                     <div class="min-w-0 flex-1">
@@ -461,7 +495,10 @@
                                     </div>
                                     <button @click="supprimerDevoir(devoir)" class="-mr-1 -mt-1 min-h-9 min-w-9 rounded-xl text-slate-500 transition hover:bg-rose-500/10 hover:text-rose-300" aria-label="Supprimer le devoir">×</button>
                                 </div>
-                            </article>
+                                        </article>
+                                    </template>
+                                </div>
+                            </section>
                         </template>
                     </div>
                 </div>
@@ -1283,6 +1320,93 @@
                         .sort((a, b) => a.localeCompare(b, 'fr'));
                 },
 
+                devoirsParMatiere() {
+                    const groups = new Map();
+                    this.devoirs.forEach(devoir => {
+                        const course = String(devoir.course || '').trim() || 'Autres devoirs';
+                        if (!groups.has(course)) groups.set(course, { course, items: [], pending: 0, nextDue: '' });
+                        const group = groups.get(course);
+                        group.items.push(devoir);
+                        if (!devoir.completed) {
+                            group.pending += 1;
+                            if (devoir.dueDate && (!group.nextDue || devoir.dueDate < group.nextDue)) group.nextDue = devoir.dueDate;
+                        }
+                    });
+                    return [...groups.values()]
+                        .map(group => ({
+                            ...group,
+                            resume: group.nextDue
+                                ? `Prochaine échéance : ${this.formaterDateDevoir(group.nextDue)}`
+                                : (group.pending ? 'Aucune échéance renseignée' : 'Tous les devoirs sont terminés')
+                        }))
+                        .sort((a, b) => (b.pending - a.pending) || a.course.localeCompare(b.course, 'fr'));
+                },
+
+                analyserEvaluation(summary, description = {}, location = '') {
+                    const source = `${summary || ''} ${description.Spe || ''} ${description.Prof || ''} ${location || ''}`;
+                    const explicit = /\b(?:DS|devoir\s+sur\s+table|contr[oô]le|partiel|examen|[ée]val(?:uation)?|test|CC)\b/i.test(source);
+                    const multiRooms = this.aPlusieursValeurs(description.Salle || location, true);
+                    const multiTeachers = this.aPlusieursValeurs(description.Prof || '', false);
+                    if (explicit) {
+                        return { evaluation: true, evaluationType: /\bDS\b/i.test(source) ? 'DS' : 'ÉVALUATION', evaluationReason: 'Évaluation indiquée par GPU' };
+                    }
+                    if (multiRooms || multiTeachers) {
+                        const reason = multiRooms && multiTeachers
+                            ? 'Évaluation probable : plusieurs salles et enseignants'
+                            : (multiRooms ? 'Évaluation probable : plusieurs salles' : 'Évaluation probable : plusieurs enseignants');
+                        return { evaluation: true, evaluationType: 'À CONFIRMER', evaluationReason: reason };
+                    }
+                    return { evaluation: false, evaluationType: '', evaluationReason: '' };
+                },
+
+                aPlusieursValeurs(value, isRoom) {
+                    const text = String(value || '').trim();
+                    if (!text) return false;
+                    if (/\s*(?:\/|,|;|\+|\bet\b)\s*/i.test(text)) return true;
+                    if (isRoom) {
+                        const rooms = text.match(/\b[A-Z]\d{3}[A-Z-]*\b/gi) || [];
+                        return new Set(rooms.map(room => room.toUpperCase())).size > 1;
+                    }
+                    return false;
+                },
+
+                prochainesEvaluations() {
+                    const now = new Date();
+                    const seen = new Set();
+                    return Object.values(this.edtParSemaine)
+                        .flatMap(semaine => Object.values(semaine || {}).flat())
+                        .filter(cours => cours?.evaluation && cours.date)
+                        .filter(cours => {
+                            const date = new Date(`${cours.date}T${cours.heure_tri || '00:00'}:00`);
+                            return !Number.isNaN(date.getTime()) && date >= now;
+                        })
+                        .sort((a, b) => `${a.date}${a.heure_tri}`.localeCompare(`${b.date}${b.heure_tri}`))
+                        .filter(cours => {
+                            if (seen.has(cours.code_brut)) return false;
+                            seen.add(cours.code_brut);
+                            return true;
+                        })
+                        .slice(0, 4);
+                },
+
+                formatDateEvaluation(evaluation) {
+                    const date = new Date(`${evaluation.date}T12:00:00`);
+                    return Number.isNaN(date.getTime()) ? evaluation.date : date.toLocaleDateString('fr-FR', {
+                        weekday: 'short', day: 'numeric', month: 'short'
+                    });
+                },
+
+                allerAEvaluation(evaluation) {
+                    const jours = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+                    const date = new Date(`${evaluation.date}T12:00:00`);
+                    if (Number.isNaN(date.getTime())) return;
+                    this.semaine = semaineIso(date);
+                    this.annee = date.getFullYear();
+                    this.mettreAJourJours();
+                    this.edt = this.edtParSemaine[this.semaine] || this.edt;
+                    this.activeDay = jours[date.getDay()] || this.activeDay;
+                },
+
                 mettreAJourProfilGpu(profile) {
                     if (!profile || typeof profile !== 'object') return;
                     if (typeof profile.name === 'string' && profile.name.trim()) {
@@ -1522,6 +1646,7 @@
                         if (!start || !end || !result[nomsJours[start.getDay()]]) return;
                         const summary = event.summary || 'Cours Informatique';
                         const description = event.description || {};
+                        const evaluation = this.analyserEvaluation(summary, description, event.location);
                         const startTime = start.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
                         const endTime = end.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
                         result[nomsJours[start.getDay()]].push({
@@ -1534,6 +1659,7 @@
                             heure: `${startTime} - ${endTime}`,
                             heure_tri: startTime,
                             date: start.toISOString().slice(0, 10),
+                            ...evaluation,
                             code_brut: event.uid || `${event.dtstart}-${summary}`
                         });
                     });
