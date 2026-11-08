@@ -150,7 +150,7 @@
                                         <p class="truncate text-xs font-extrabold text-white" x-text="evaluation.matiere"></p>
                                         <p class="mt-0.5 text-[10px] text-slate-300" x-text="formatDateEvaluation(evaluation) + ' · ' + evaluation.heure"></p>
                                     </div>
-                                    <span class="shrink-0 rounded-lg bg-amber-400 px-2 py-1 text-[9px] font-black text-slate-950" x-text="evaluation.evaluationType"></span>
+                                    <span class="shrink-0 rounded-lg bg-amber-400 px-2 py-1 text-[9px] font-black text-slate-950" x-text="libelleEvaluationCours(evaluation)"></span>
                                 </button>
                             </template>
                         </div>
@@ -177,7 +177,7 @@
                              class="cursor-pointer rounded-2xl p-4 flex flex-col justify-between shadow-lg transition-transform hover:scale-[1.01] focus:outline-none focus:ring-2 focus:ring-teal-300 relative overflow-hidden"
                              :class="[
                                 c.type === 'Autonomie' ? 'bg-gradient-to-r from-[#00b4d8] to-teal-500 text-slate-950 font-semibold' : 'bg-appcard border text-white',
-                                c.evaluation ? 'border-amber-400/70 ring-1 ring-amber-400/30' : (c.isLive ? 'border-teal-400 ring-2 ring-teal-400/50' : 'border-slate-800')
+                                estEvaluationCours(c) ? 'border-amber-400/70 ring-1 ring-amber-400/30' : (c.isLive ? 'border-teal-400 ring-2 ring-teal-400/50' : 'border-slate-800')
                              ]">
                             
                             <div class="flex justify-between items-center mb-2">
@@ -186,8 +186,8 @@
                                     <template x-if="c.isLive">
                                         <span class="bg-red-500 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full animate-pulse tracking-wider">EN COURS 🔴</span>
                                     </template>
-                                    <template x-if="c.evaluation">
-                                        <span class="bg-amber-400 text-slate-950 text-[9px] font-black px-2 py-0.5 rounded-full tracking-wider" x-text="c.evaluationType"></span>
+                                    <template x-if="estEvaluationCours(c)">
+                                        <span class="bg-amber-400 text-slate-950 text-[9px] font-black px-2 py-0.5 rounded-full tracking-wider" x-text="libelleEvaluationCours(c)"></span>
                                     </template>
                                 </div>
                                 <span class="font-extrabold text-xs tracking-wider uppercase px-2.5 py-1 rounded-lg bg-black/20 backdrop-blur-sm" x-text="c.type"></span>
@@ -204,7 +204,8 @@
                                 </div>
                             </div>
                             <p class="mt-3 text-[10px] font-semibold opacity-60">Touchez le cours pour ajouter un devoir</p>
-                            <p x-show="c.evaluationReason" class="mt-1 text-[10px] font-semibold text-amber-200/90" x-text="c.evaluationReason"></p>
+                            <p x-show="raisonEvaluationCours(c)" class="mt-1 text-[10px] font-semibold text-amber-200/90" x-text="raisonEvaluationCours(c)"></p>
+                            <button @click.stop="basculerDsCours(c)" class="mt-3 min-h-10 rounded-xl border px-3 py-2 text-[10px] font-extrabold transition" :class="c.manualDs ? 'border-amber-300 bg-amber-400 text-slate-950' : 'border-amber-400/40 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20'" x-text="c.manualDs ? '✓ DS confirmé — retirer' : (c.evaluation ? 'Confirmer comme DS' : 'Marquer comme DS')"></button>
                         </div>
                     </template>
 
@@ -757,6 +758,9 @@
                 devoirs: [],
                 devoirsLoading: false,
                 devoirsError: '',
+                courseMarks: {},
+                courseMarksLoading: false,
+                courseMarksError: '',
                 devoirModalOpen: false,
                 devoirSaving: false,
                 devoirFormError: '',
@@ -802,6 +806,7 @@
                                     this.prechargerSemaine(this.semaine + 1);
                                     this.chargerAbsences();
                                     this.chargerDevoirs();
+                                    this.chargerMarquagesCours();
                                     if (this.calypsoSessionReady) this.chargerNotes();
                                 } catch (error) {
                                     this.isLoggedIn = false;
@@ -1108,6 +1113,7 @@
                         this.prechargerSemaine(this.semaine + 1);
                         this.chargerAbsences();
                         this.chargerDevoirs();
+                        this.chargerMarquagesCours();
                     } catch (error) {
                         console.error('Impossible de charger l\'emploi du temps.', error);
                         this.isLoggedIn = false;
@@ -1181,6 +1187,7 @@
                     this.notesCacheKey = '';
                     this.devoirs = [];
                     this.devoirsError = '';
+                    this.courseMarks = {};
                     sessionStorage.removeItem('satellys.credentials');
                     sessionStorage.removeItem('calypso.credentials');
                     localStorage.removeItem('satellys.credentials');
@@ -1204,6 +1211,58 @@
                         this.devoirsError = error instanceof Error ? error.message : 'Impossible de charger les devoirs.';
                     } finally {
                         this.devoirsLoading = false;
+                    }
+                },
+
+                async chargerMarquagesCours() {
+                    if (!this.isLoggedIn || this.courseMarksLoading) return;
+                    this.courseMarksLoading = true;
+                    try {
+                        const response = await fetch(this.apiUrl('/api/course-marks'), {
+                            cache: 'no-store',
+                            headers: { Accept: 'application/json' }
+                        });
+                        const data = await response.json();
+                        if (!response.ok) throw new Error(data.error || 'Impossible de charger les évaluations confirmées.');
+                        this.courseMarks = Object.fromEntries(
+                            (Array.isArray(data.items) ? data.items : [])
+                                .filter(mark => mark?.courseKey && mark.isDs === true)
+                                .map(mark => [mark.courseKey, true])
+                        );
+                        this.appliquerMarquagesCours();
+                    } catch (error) {
+                        this.courseMarksError = error instanceof Error ? error.message : 'Impossible de charger les évaluations confirmées.';
+                    } finally {
+                        this.courseMarksLoading = false;
+                    }
+                },
+
+                appliquerMarquagesCours() {
+                    Object.values(this.edtParSemaine).forEach(semaine => {
+                        Object.values(semaine || {}).flat().forEach(cours => {
+                            cours.manualDs = this.courseMarks[cours.code_brut] === true;
+                        });
+                    });
+                },
+
+                async basculerDsCours(cours) {
+                    const isDs = !cours.manualDs;
+                    try {
+                        const response = await fetch(this.apiUrl('/api/course-marks'), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                            body: JSON.stringify({ courseKey: cours.code_brut, isDs })
+                        });
+                        const data = await response.json();
+                        if (!response.ok) throw new Error(data.error || 'Impossible d’enregistrer le DS.');
+                        this.courseMarks = Object.fromEntries(
+                            (Array.isArray(data.items) ? data.items : [])
+                                .filter(mark => mark?.courseKey && mark.isDs === true)
+                                .map(mark => [mark.courseKey, true])
+                        );
+                        this.appliquerMarquagesCours();
+                    } catch (error) {
+                        this.courseMarksError = error instanceof Error ? error.message : 'Impossible d’enregistrer le DS.';
                     }
                 },
 
@@ -1370,12 +1429,24 @@
                     return false;
                 },
 
+                estEvaluationCours(cours) {
+                    return cours?.manualDs === true || cours?.evaluation === true;
+                },
+
+                libelleEvaluationCours(cours) {
+                    return cours?.manualDs ? 'DS CONFIRMÉ' : (cours?.evaluationType || 'ÉVALUATION');
+                },
+
+                raisonEvaluationCours(cours) {
+                    return cours?.manualDs ? 'DS confirmé manuellement' : (cours?.evaluationReason || '');
+                },
+
                 prochainesEvaluations() {
                     const now = new Date();
                     const seen = new Set();
                     return Object.values(this.edtParSemaine)
                         .flatMap(semaine => Object.values(semaine || {}).flat())
-                        .filter(cours => cours?.evaluation && cours.date)
+                        .filter(cours => this.estEvaluationCours(cours) && cours.date)
                         .filter(cours => {
                             const date = new Date(`${cours.date}T${cours.heure_tri || '00:00'}:00`);
                             return !Number.isNaN(date.getTime()) && date >= now;
@@ -1594,6 +1665,9 @@
                     if (!Array.isArray(data.events)) throw new Error('Réponse invalide du proxy.');
                     this.mettreAJourProfilGpu(data.profile);
                     const emploi = this.convertirEvenements(data.events);
+                    Object.values(emploi).flat().forEach(cours => {
+                        cours.manualDs = this.courseMarks[cours.code_brut] === true;
+                    });
                     this.edtParSemaine[semaineDemandee] = emploi;
                     if (this.semaine === semaineDemandee) this.edt = emploi;
                 },

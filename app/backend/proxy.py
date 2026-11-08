@@ -157,6 +157,13 @@ class PersistentStore:
                 );
                 CREATE INDEX IF NOT EXISTS homework_owner_due
                     ON homework(owner_hash, completed, due_date, created_at);
+                CREATE TABLE IF NOT EXISTS course_marks (
+                    owner_hash TEXT NOT NULL,
+                    course_key TEXT NOT NULL,
+                    is_ds INTEGER NOT NULL DEFAULT 1,
+                    updated_at INTEGER NOT NULL,
+                    PRIMARY KEY (owner_hash, course_key)
+                );
                 """
             )
 
@@ -269,6 +276,31 @@ class PersistentStore:
     def homework_delete(self, owner_hash, homework_id):
         with self.lock, self._connection() as connection:
             connection.execute("DELETE FROM homework WHERE id = ? AND owner_hash = ?", (homework_id, owner_hash))
+
+    def course_marks(self, owner_hash):
+        with self.lock, self._connection() as connection:
+            rows = connection.execute(
+                "SELECT course_key, is_ds FROM course_marks WHERE owner_hash = ?",
+                (owner_hash,),
+            ).fetchall()
+        return [{"courseKey": row["course_key"], "isDs": bool(row["is_ds"])} for row in rows]
+
+    def set_course_mark(self, owner_hash, course_key, is_ds):
+        with self.lock, self._connection() as connection:
+            if is_ds:
+                connection.execute(
+                    """
+                    INSERT INTO course_marks(owner_hash, course_key, is_ds, updated_at)
+                    VALUES (?, ?, 1, ?)
+                    ON CONFLICT(owner_hash, course_key) DO UPDATE SET is_ds = 1, updated_at = excluded.updated_at
+                    """,
+                    (owner_hash, course_key, int(time.time())),
+                )
+            else:
+                connection.execute(
+                    "DELETE FROM course_marks WHERE owner_hash = ? AND course_key = ?",
+                    (owner_hash, course_key),
+                )
 
 
 persistent_store = PersistentStore(os.environ.get("SATELLYS_STATE_DIR", default_state_directory()))
@@ -399,6 +431,9 @@ class SatellysHandler(SimpleHTTPRequestHandler):
     def _send_homework(self, owner_hash):
         self.send_json(200, {"items": persistent_store.homework_list(owner_hash)})
 
+    def _send_course_marks(self, owner_hash):
+        self.send_json(200, {"items": persistent_store.course_marks(owner_hash)})
+
     def do_OPTIONS(self):
         origin = self.headers.get("Origin")
         if origin and origin not in self.allowed_origins():
@@ -474,6 +509,16 @@ class SatellysHandler(SimpleHTTPRequestHandler):
             except (OSError, sqlite3.Error) as error:
                 self.send_json(503, {"error": f"Devoirs indisponibles : {error}"})
             return
+        if route == "/api/course-marks":
+            state = self._get_browser_session()
+            if not self._browser_session_is_authenticated(state):
+                self.send_json(401, {"error": "Connecte-toi pour consulter tes évaluations."})
+                return
+            try:
+                self._send_course_marks(self._homework_owner_hash(state))
+            except (OSError, sqlite3.Error) as error:
+                self.send_json(503, {"error": f"Évaluations indisponibles : {error}"})
+            return
         if route == "/api/health":
             self.send_json(200, {
                 "ok": True,
@@ -491,7 +536,7 @@ class SatellysHandler(SimpleHTTPRequestHandler):
             "/api/izly/sync",
             "/api/izly/logout",
         )
-        if route not in ("/api/emploi-du-temps", "/api/absences", "/api/notes", "/api/homework", "/api/session/logout", *izly_routes):
+        if route not in ("/api/emploi-du-temps", "/api/absences", "/api/notes", "/api/homework", "/api/course-marks", "/api/session/logout", *izly_routes):
             self.send_error(404, "Route inconnue")
             return
         if self.headers.get_content_type() != "application/json":
@@ -543,6 +588,17 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                 else:
                     raise ValueError("Action devoir inconnue.")
                 self._send_homework(owner_hash)
+                return
+            if route == "/api/course-marks":
+                if not self._browser_session_is_authenticated(browser_state):
+                    self.send_json(401, {"error": "Connecte-toi pour modifier tes évaluations."})
+                    return
+                course_key = self._homework_text(request_data.get("courseKey"), "Cours", 300, required=True)
+                if "isDs" not in request_data or not isinstance(request_data["isDs"], bool):
+                    raise ValueError("Marquage d'évaluation invalide.")
+                owner_hash = self._homework_owner_hash(browser_state)
+                persistent_store.set_course_mark(owner_hash, course_key, request_data["isDs"])
+                self._send_course_marks(owner_hash)
                 return
             if route in izly_routes:
                 try:
