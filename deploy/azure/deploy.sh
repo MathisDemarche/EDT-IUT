@@ -36,6 +36,10 @@ install -d -m 0700 "$BACKUP_DIR"
 printf '%s\n' "$CURRENT_COMMIT" > "$BACKUP_DIR/git-revision.txt"
 cp -a /etc/nginx/sites-available/satellys "$BACKUP_DIR/nginx-satellys.conf" 2>/dev/null || true
 cp -a /etc/systemd/system/satellys.service "$BACKUP_DIR/satellys.service" 2>/dev/null || true
+if [[ -d /var/lib/satellys ]]; then
+  tar -C /var/lib -czf "$BACKUP_DIR/satellys-state.tar.gz" satellys
+  chmod 0600 "$BACKUP_DIR/satellys-state.tar.gz"
+fi
 
 rollback() {
   echo "Deployment failed; restoring ${CURRENT_COMMIT}." >&2

@@ -169,6 +169,20 @@ sudo /opt/satellys/deploy/azure/restore.sh COMMIT
 La première conversion de la VM existante en clone Git est réalisée une seule
 fois ; ensuite ces deux commandes suffisent pour déployer ou restaurer.
 
+### Sessions et devoirs
+
+Après cette mise à jour, une connexion Satellys/Calypso reste valide pendant
+30 jours après sa dernière utilisation, y compris après le redémarrage de la
+VM ou une mise à jour. Le navigateur ne conserve qu’un cookie sécurisé ; les
+identifiants nécessaires à la reconnexion sont chiffrés côté serveur dans
+`/var/lib/satellys`, hors du dépôt Git. Le bouton **Déconnexion** révoque
+immédiatement cette session sur le serveur.
+
+Les devoirs ajoutés dans l’application sont enregistrés au même endroit et
+séparés par compte étudiant. Chaque déploiement conserve aussi une copie
+chiffrée de cet état dans `/var/backups/satellys`. Ne versionne jamais ce
+dossier sur GitHub : il contient la clé qui protège les sessions.
+
 Les sessions Izly en mémoire expirent lors du redémarrage du service ;
 reconnecte Izly après une mise à jour.
 

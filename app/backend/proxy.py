@@ -1,20 +1,26 @@
 import json
 import base64
 import hashlib
+import hmac
 import ipaddress
 import os
 import re
 import secrets
 import quopri
+import sqlite3
 import threading
 import time
+import tempfile
+from contextlib import contextmanager
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
+from pathlib import Path
 from urllib.parse import quote
 
 import requests
 from bs4 import BeautifulSoup
+from cryptography.fernet import Fernet, InvalidToken
 
 from izly_client import (
     IzlyClientError,
@@ -32,10 +38,9 @@ EDT_URL = BASE_URL + "gpu/index.php"
 ICAL_URL = BASE_URL + "gpu/gpu2vcs.php"
 CALYPSO_URL = "https://iut-notes.calypso.univ-lr.fr"
 SESSION_TTL = 600
-BROWSER_SESSION_TTL = 12 * 60 * 60
+BROWSER_SESSION_TTL = 30 * 24 * 60 * 60
 BROWSER_SESSION_COOKIE = "__Host-satellys_session"
-browser_sessions = {}
-browser_sessions_lock = threading.RLock()
+MAX_BROWSER_SESSIONS = 2048
 SCHEDULE_TTL = 300
 ABSENCE_TTL = 300
 NOTES_TTL = 300
@@ -60,6 +65,213 @@ COURSE_NAMES = {
     "SAE1.3": "Installation d'un poste pour le développement",
     "ACCOMP": "Accompagnement",
 }
+
+
+def default_state_directory():
+    if os.name == "nt":
+        return os.path.join(tempfile.gettempdir(), "satellys")
+    return "/var/lib/satellys"
+
+
+class PersistentStore:
+    """Encrypted, on-disk browser sessions and per-student homework.
+
+    The browser only receives an opaque, HttpOnly cookie. Passwords required by
+    Satellys and Calypso are encrypted at rest with a key outside the Git
+    checkout, so application updates and reboots do not end active sessions.
+    """
+
+    def __init__(self, state_directory):
+        self.directory = Path(state_directory)
+        self.database_path = self.directory / "satellys.sqlite3"
+        self.key_path = self.directory / "session.key"
+        self.lock = threading.RLock()
+        self.directory.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(self.directory, 0o700)
+        except OSError:
+            pass
+        self.key = self._load_or_create_key()
+        self.fernet = Fernet(self.key)
+        self._initialize()
+
+    def _load_or_create_key(self):
+        try:
+            key = self.key_path.read_bytes().strip()
+        except FileNotFoundError:
+            key = Fernet.generate_key()
+            try:
+                descriptor = os.open(str(self.key_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                key = self.key_path.read_bytes().strip()
+            else:
+                with os.fdopen(descriptor, "wb") as key_file:
+                    key_file.write(key)
+        try:
+            os.chmod(self.key_path, 0o600)
+        except OSError:
+            pass
+        # Constructing Fernet here validates a pre-existing key before use.
+        Fernet(key)
+        return key
+
+    def _connect(self):
+        connection = sqlite3.connect(str(self.database_path), timeout=10)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def _initialize(self):
+        with self._connection() as connection:
+            connection.executescript(
+                """
+                PRAGMA journal_mode=WAL;
+                CREATE TABLE IF NOT EXISTS browser_sessions (
+                    token_hash TEXT PRIMARY KEY,
+                    encrypted_state BLOB NOT NULL,
+                    expires_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS browser_sessions_expiry
+                    ON browser_sessions(expires_at);
+                CREATE TABLE IF NOT EXISTS homework (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    owner_hash TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    course TEXT NOT NULL DEFAULT '',
+                    due_date TEXT NOT NULL DEFAULT '',
+                    notes TEXT NOT NULL DEFAULT '',
+                    completed INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS homework_owner_due
+                    ON homework(owner_hash, completed, due_date, created_at);
+                """
+            )
+
+    @staticmethod
+    def _token_hash(token):
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    def owner_hash(self, student_number):
+        return hmac.new(self.key, student_number.encode("utf-8"), hashlib.sha256).hexdigest()
+
+    def load_session(self, token):
+        token_hash = self._token_hash(token)
+        now = int(time.time())
+        with self.lock, self._connection() as connection:
+            row = connection.execute(
+                "SELECT encrypted_state, expires_at FROM browser_sessions WHERE token_hash = ?",
+                (token_hash,),
+            ).fetchone()
+            if not row:
+                return {}
+            if row["expires_at"] <= now:
+                connection.execute("DELETE FROM browser_sessions WHERE token_hash = ?", (token_hash,))
+                return {}
+            try:
+                state = json.loads(self.fernet.decrypt(row["encrypted_state"]).decode("utf-8"))
+            except (InvalidToken, UnicodeDecodeError, json.JSONDecodeError):
+                connection.execute("DELETE FROM browser_sessions WHERE token_hash = ?", (token_hash,))
+                return {}
+        return state if isinstance(state, dict) else {}
+
+    def save_session(self, token, state, expires_at):
+        token_hash = self._token_hash(token)
+        now = int(time.time())
+        encrypted_state = self.fernet.encrypt(
+            json.dumps(state, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        )
+        with self.lock, self._connection() as connection:
+            connection.execute("DELETE FROM browser_sessions WHERE expires_at <= ?", (now,))
+            connection.execute(
+                """
+                INSERT INTO browser_sessions(token_hash, encrypted_state, expires_at, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(token_hash) DO UPDATE SET
+                    encrypted_state = excluded.encrypted_state,
+                    expires_at = excluded.expires_at,
+                    updated_at = excluded.updated_at
+                """,
+                (token_hash, encrypted_state, expires_at, now),
+            )
+            connection.execute(
+                """
+                DELETE FROM browser_sessions
+                WHERE token_hash IN (
+                    SELECT token_hash FROM browser_sessions
+                    ORDER BY updated_at DESC
+                    LIMIT -1 OFFSET ?
+                )
+                """,
+                (MAX_BROWSER_SESSIONS,),
+            )
+
+    def delete_session(self, token):
+        if not token:
+            return
+        with self.lock, self._connection() as connection:
+            connection.execute("DELETE FROM browser_sessions WHERE token_hash = ?", (self._token_hash(token),))
+
+    def homework_list(self, owner_hash):
+        with self.lock, self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, title, course, due_date, notes, completed, created_at
+                FROM homework
+                WHERE owner_hash = ?
+                ORDER BY completed ASC,
+                    CASE WHEN due_date = '' THEN 1 ELSE 0 END,
+                    due_date ASC, created_at DESC
+                """,
+                (owner_hash,),
+            ).fetchall()
+        return [
+            {
+                "id": row["id"],
+                "title": row["title"],
+                "course": row["course"],
+                "dueDate": row["due_date"],
+                "notes": row["notes"],
+                "completed": bool(row["completed"]),
+            }
+            for row in rows
+        ]
+
+    def homework_add(self, owner_hash, title, course, due_date, notes):
+        with self.lock, self._connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO homework(owner_hash, title, course, due_date, notes, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (owner_hash, title, course, due_date, notes, int(time.time())),
+            )
+
+    def homework_complete(self, owner_hash, homework_id, completed):
+        with self.lock, self._connection() as connection:
+            connection.execute(
+                "UPDATE homework SET completed = ? WHERE id = ? AND owner_hash = ?",
+                (1 if completed else 0, homework_id, owner_hash),
+            )
+
+    def homework_delete(self, owner_hash, homework_id):
+        with self.lock, self._connection() as connection:
+            connection.execute("DELETE FROM homework WHERE id = ? AND owner_hash = ?", (homework_id, owner_hash))
+
+
+persistent_store = PersistentStore(os.environ.get("SATELLYS_STATE_DIR", default_state_directory()))
 
 
 class SatellysHandler(SimpleHTTPRequestHandler):
@@ -106,16 +318,19 @@ class SatellysHandler(SimpleHTTPRequestHandler):
         token = self._browser_session_token()
         if not token:
             return {}
-        now = time.monotonic()
-        with browser_sessions_lock:
-            state = browser_sessions.get(token)
-            if not state or state.get("expires_at", 0) <= now:
-                browser_sessions.pop(token, None)
-                self.pending_cookie = f"{BROWSER_SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
-                return {}
-            state["expires_at"] = now + BROWSER_SESSION_TTL
-            self.pending_cookie = f"{BROWSER_SESSION_COOKIE}={token}; Path=/; Max-Age={BROWSER_SESSION_TTL}; Secure; HttpOnly; SameSite=Strict"
-            return dict(state)
+        try:
+            state = persistent_store.load_session(token)
+        except (OSError, sqlite3.Error):
+            return {}
+        if not state:
+            self.pending_cookie = f"{BROWSER_SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
+            return {}
+        try:
+            persistent_store.save_session(token, state, int(time.time()) + BROWSER_SESSION_TTL)
+        except (OSError, sqlite3.Error):
+            return {}
+        self.pending_cookie = f"{BROWSER_SESSION_COOKIE}={token}; Path=/; Max-Age={BROWSER_SESSION_TTL}; Secure; HttpOnly; SameSite=Strict"
+        return state
 
     def _save_browser_session(self, student_number=None, password=None, calypso_username=None, calypso_password=None):
         existing = self._get_browser_session()
@@ -132,22 +347,45 @@ class SatellysHandler(SimpleHTTPRequestHandler):
         for key, value in values.items():
             if value is not None:
                 state[key] = value
-        state["expires_at"] = time.monotonic() + BROWSER_SESSION_TTL
-        with browser_sessions_lock:
-            expired = [key for key, value in browser_sessions.items() if value.get("expires_at", 0) <= time.monotonic()]
-            for key in expired:
-                browser_sessions.pop(key, None)
-            if token not in browser_sessions and len(browser_sessions) >= 256:
-                browser_sessions.pop(next(iter(browser_sessions)))
-            browser_sessions[token] = state
+        persistent_store.save_session(token, state, int(time.time()) + BROWSER_SESSION_TTL)
         self.pending_cookie = f"{BROWSER_SESSION_COOKIE}={token}; Path=/; Max-Age={BROWSER_SESSION_TTL}; Secure; HttpOnly; SameSite=Strict"
 
     def _clear_browser_session(self):
         token = self._browser_session_token()
-        if token:
-            with browser_sessions_lock:
-                browser_sessions.pop(token, None)
+        try:
+            persistent_store.delete_session(token)
+        except (OSError, sqlite3.Error):
+            pass
         self.pending_cookie = f"{BROWSER_SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
+
+    @staticmethod
+    def _browser_session_is_authenticated(state):
+        return bool(state.get("numeroEtudiant") and state.get("password"))
+
+    def _homework_owner_hash(self, state):
+        return persistent_store.owner_hash(str(state["numeroEtudiant"]))
+
+    @staticmethod
+    def _homework_text(value, name, maximum, required=False):
+        value = str(value or "").strip()
+        if required and not value:
+            raise ValueError(f"{name} obligatoire.")
+        if len(value) > maximum:
+            raise ValueError(f"{name} trop long.")
+        return value
+
+    @staticmethod
+    def _homework_date(value):
+        value = str(value or "").strip()
+        if not value:
+            return ""
+        try:
+            return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d")
+        except ValueError as error:
+            raise ValueError("Date d'échéance invalide.") from error
+
+    def _send_homework(self, owner_hash):
+        self.send_json(200, {"items": persistent_store.homework_list(owner_hash)})
 
     def do_OPTIONS(self):
         origin = self.headers.get("Origin")
@@ -204,13 +442,24 @@ class SatellysHandler(SimpleHTTPRequestHandler):
             return
         if route == "/api/session":
             state = self._get_browser_session()
-            authenticated = bool(state.get("numeroEtudiant") and state.get("password"))
+            authenticated = self._browser_session_is_authenticated(state)
             self.send_json(200, {
                 "authenticated": authenticated,
                 "numeroEtudiant": state.get("numeroEtudiant", "") if authenticated else "",
                 "hasCalypso": bool(state.get("calypsoUsername") and state.get("calypsoPassword")),
                 "calypsoUsername": state.get("calypsoUsername", ""),
+                "expiresInDays": 30 if authenticated else 0,
             })
+            return
+        if route == "/api/homework":
+            state = self._get_browser_session()
+            if not self._browser_session_is_authenticated(state):
+                self.send_json(401, {"error": "Connecte-toi pour consulter tes devoirs."})
+                return
+            try:
+                self._send_homework(self._homework_owner_hash(state))
+            except (OSError, sqlite3.Error) as error:
+                self.send_json(503, {"error": f"Devoirs indisponibles : {error}"})
             return
         if route == "/api/health":
             self.send_json(200, {
@@ -229,7 +478,7 @@ class SatellysHandler(SimpleHTTPRequestHandler):
             "/api/izly/sync",
             "/api/izly/logout",
         )
-        if route not in ("/api/emploi-du-temps", "/api/absences", "/api/notes", "/api/session/logout", *izly_routes):
+        if route not in ("/api/emploi-du-temps", "/api/absences", "/api/notes", "/api/homework", "/api/session/logout", *izly_routes):
             self.send_error(404, "Route inconnue")
             return
         if self.headers.get_content_type() != "application/json":
@@ -256,6 +505,32 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                 self.send_json(200, {"ok": True})
                 return
             browser_state = self._get_browser_session()
+            if route == "/api/homework":
+                if not self._browser_session_is_authenticated(browser_state):
+                    self.send_json(401, {"error": "Connecte-toi pour modifier tes devoirs."})
+                    return
+                owner_hash = self._homework_owner_hash(browser_state)
+                action = str(request_data.get("action", "")).lower()
+                if action == "add":
+                    persistent_store.homework_add(
+                        owner_hash,
+                        self._homework_text(request_data.get("title"), "Titre", 140, required=True),
+                        self._homework_text(request_data.get("course"), "Matière", 140),
+                        self._homework_date(request_data.get("dueDate")),
+                        self._homework_text(request_data.get("notes"), "Détails", 2000),
+                    )
+                elif action in ("complete", "delete"):
+                    homework_id = request_data.get("id")
+                    if isinstance(homework_id, bool) or not isinstance(homework_id, int) or homework_id < 1:
+                        raise ValueError("Devoir invalide.")
+                    if action == "complete":
+                        persistent_store.homework_complete(owner_hash, homework_id, request_data.get("completed") is True)
+                    else:
+                        persistent_store.homework_delete(owner_hash, homework_id)
+                else:
+                    raise ValueError("Action devoir inconnue.")
+                self._send_homework(owner_hash)
+                return
             if route in izly_routes:
                 try:
                     if route == "/api/izly/login":

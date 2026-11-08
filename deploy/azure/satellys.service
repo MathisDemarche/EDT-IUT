@@ -12,6 +12,9 @@ Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=SATELLYS_HOST=127.0.0.1
 Environment=SATELLYS_PORT=8000
+Environment=SATELLYS_STATE_DIR=/var/lib/satellys
+StateDirectory=satellys
+StateDirectoryMode=0700
 ExecStart=/opt/satellys/.venv/bin/python /opt/satellys/app/backend/proxy.py
 Restart=on-failure
 RestartSec=3

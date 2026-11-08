@@ -22,7 +22,7 @@ const html = fs.readFileSync(
   path.join(frontend, 'edt_final_satellys_semaine_42.html'),
   'utf8'
 );
-for (const marker of ['manifest.json', 'sw.js', '/api/health', '/api/notes', '/api/absences', 'mon-espace.izly.fr', 'Générer le QR', 'Voir l’historique', 'QR arbitraire']) {
+for (const marker of ['manifest.json', 'sw.js', '/api/health', '/api/notes', '/api/absences', '/api/homework', 'mon-espace.izly.fr', 'Mes devoirs', 'Ajouter un devoir']) {
   if (!html.includes(marker)) {
     throw new Error(`Référence frontend manquante : ${marker}`);
   }
