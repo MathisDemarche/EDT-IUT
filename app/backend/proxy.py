@@ -332,12 +332,22 @@ class SatellysHandler(SimpleHTTPRequestHandler):
         self.pending_cookie = f"{BROWSER_SESSION_COOKIE}={token}; Path=/; Max-Age={BROWSER_SESSION_TTL}; Secure; HttpOnly; SameSite=Strict"
         return state
 
-    def _save_browser_session(self, student_number=None, password=None, calypso_username=None, calypso_password=None):
+    def _save_browser_session(
+        self,
+        student_number=None,
+        password=None,
+        calypso_username=None,
+        calypso_password=None,
+        gpu_profile=None,
+    ):
         existing = self._get_browser_session()
         token = self._browser_session_token()
         if not token or not existing:
             token = secrets.token_urlsafe(32)
-        state = {key: existing.get(key, "") for key in ("numeroEtudiant", "password", "calypsoUsername", "calypsoPassword")}
+        state = {
+            key: existing.get(key, "")
+            for key in ("numeroEtudiant", "password", "calypsoUsername", "calypsoPassword", "gpuProfile")
+        }
         values = {
             "numeroEtudiant": student_number,
             "password": password,
@@ -347,6 +357,8 @@ class SatellysHandler(SimpleHTTPRequestHandler):
         for key, value in values.items():
             if value is not None:
                 state[key] = value
+        if gpu_profile is not None:
+            state["gpuProfile"] = gpu_profile
         persistent_store.save_session(token, state, int(time.time()) + BROWSER_SESSION_TTL)
         self.pending_cookie = f"{BROWSER_SESSION_COOKIE}={token}; Path=/; Max-Age={BROWSER_SESSION_TTL}; Secure; HttpOnly; SameSite=Strict"
 
@@ -448,6 +460,7 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                 "numeroEtudiant": state.get("numeroEtudiant", "") if authenticated else "",
                 "hasCalypso": bool(state.get("calypsoUsername") and state.get("calypsoPassword")),
                 "calypsoUsername": state.get("calypsoUsername", ""),
+                "gpuProfile": state.get("gpuProfile") if isinstance(state.get("gpuProfile"), dict) else {},
                 "expiresInDays": 30 if authenticated else 0,
             })
             return
@@ -633,15 +646,15 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                 self.send_json(200, {"absences": absences})
                 return
 
-            session, session_lock = get_session(student_number, password)
-            self._save_browser_session(student_number, password)
+            session, session_lock, gpu_profile = get_session(student_number, password)
+            self._save_browser_session(student_number, password, gpu_profile=gpu_profile)
             password_fingerprint = hashlib.sha256(password.encode("utf-8")).digest()
             schedule_key = (student_number, password_fingerprint, week)
             now = time.monotonic()
             with session_cache_lock:
                 cached_schedule = schedule_cache.get(schedule_key)
                 if cached_schedule and now - cached_schedule[0] < SCHEDULE_TTL:
-                    self.send_json(200, {"events": cached_schedule[1]})
+                    self.send_json(200, {"events": cached_schedule[1], "profile": gpu_profile})
                     return
 
             with session_lock:
@@ -658,7 +671,7 @@ class SatellysHandler(SimpleHTTPRequestHandler):
 
             events = parse_ical(calendar.content)
             cache_put(schedule_cache, schedule_key, events, SCHEDULE_TTL)
-            self.send_json(200, {"events": events})
+            self.send_json(200, {"events": events, "profile": gpu_profile})
         except (KeyError, ValueError, json.JSONDecodeError, requests.RequestException, RuntimeError) as error:
             self.send_json(400, {"error": str(error)})
 
@@ -684,7 +697,7 @@ def get_session(student_number, password):
             session_cache.pop(key)[1].close()
         cached = session_cache.get(cache_key)
         if cached and now - cached[0] < SESSION_TTL:
-            return cached[1], cached[2]
+            return cached[1], cached[2], cached[3]
 
     session = requests.Session()
     payload = {
@@ -712,8 +725,71 @@ def get_session(student_number, password):
         if cache_key not in session_cache and len(session_cache) >= 64:
             oldest_key = next(iter(session_cache))
             session_cache.pop(oldest_key)[1].close()
-        session_cache[cache_key] = (now, session, threading.Lock())
-        return session, session_cache[cache_key][2]
+        profile = parse_gpu_profile(page_response.text)
+        session_cache[cache_key] = (now, session, threading.Lock(), profile)
+        return session, session_cache[cache_key][2], profile
+
+
+def parse_gpu_profile(html):
+    """Extract the student name and tutorial group exposed by GPU when present."""
+    soup = BeautifulSoup(html, "html.parser")
+
+    def clean(value):
+        return re.sub(r"\s+", " ", str(value or "")).strip(" :-–—")
+
+    def acceptable(value, maximum=80):
+        value = clean(value)
+        return value if 1 < len(value) <= maximum else ""
+
+    profile = {"name": "", "studentClass": ""}
+    selectors = (
+        "[name*='classe' i]", "[id*='classe' i]", "[name*='groupe' i]", "[id*='groupe' i]",
+        "[class*='classe' i]", "[class*='groupe' i]",
+    )
+    for selector in selectors:
+        for element in soup.select(selector):
+            value = acceptable(element.get("value") or element.get("data-value") or element.get_text(" ", strip=True), 40)
+            if value and not re.search(r"^(classe|groupe|promotion)$", value, re.IGNORECASE):
+                profile["studentClass"] = value
+                break
+        if profile["studentClass"]:
+            break
+
+    visible_text = clean(soup.get_text(" ", strip=True))
+    if not profile["studentClass"]:
+        class_match = re.search(
+            r"\b(?:classe|groupe(?:\s+(?:TD|TP))?|promotion|promo)\s*(?:[:=\-]|est)\s*([A-Z]{1,5}\d{1,4}[A-Z]?)\b",
+            visible_text,
+            re.IGNORECASE,
+        )
+        if class_match:
+            candidate = acceptable(class_match.group(1), 40)
+            if candidate:
+                profile["studentClass"] = candidate
+
+    name_selectors = (
+        "[name*='nomprenom' i]", "[id*='nomprenom' i]", "[name*='studentname' i]",
+        "[class*='nom' i]", "[class*='student-name' i]",
+    )
+    for selector in name_selectors:
+        for element in soup.select(selector):
+            value = acceptable(element.get("value") or element.get("data-value") or element.get_text(" ", strip=True))
+            if value and not re.search(r"^(nom|prénom|étudiant)$", value, re.IGNORECASE):
+                profile["name"] = value
+                break
+        if profile["name"]:
+            break
+
+    if not profile["name"]:
+        name_match = re.search(
+            r"\b(?:bonjour|bienvenue|étudiant(?:e)?|nom(?:\s+de\s+l['’]étudiant)?)\s*[:,-]?\s*([A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+(?:\s+[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+){1,3})",
+            visible_text,
+            re.IGNORECASE,
+        )
+        if name_match:
+            profile["name"] = acceptable(name_match.group(1))
+
+    return {key: value for key, value in profile.items() if value}
 
 
 def cache_put(cache, key, value, ttl, max_entries=128):
@@ -728,7 +804,7 @@ def cache_put(cache, key, value, ttl, max_entries=128):
 
 
 def get_absences(student_number, password):
-    session, session_lock = get_session(student_number, password)
+    session, session_lock, _ = get_session(student_number, password)
     with session_lock:
         page = session.get(
             EDT_URL,
