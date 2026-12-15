@@ -51,7 +51,7 @@ trap rollback ERR
 
 git checkout --detach --force "$TARGET_COMMIT"
 "$APP_DIR/.venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
-"$APP_DIR/.venv/bin/python" -m py_compile app/backend/proxy.py app/backend/izly_client.py
+"$APP_DIR/.venv/bin/python" -m py_compile app/backend/proxy.py
 install -D -m 0644 deploy/azure/satellys.service /etc/systemd/system/satellys.service
 systemctl daemon-reload
 systemctl restart "$SERVICE_NAME"

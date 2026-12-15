@@ -6,7 +6,7 @@
   "scripts": {
     "serve": "python app/backend/proxy.py",
     "build:frontend": "tailwindcss -c tailwind.config.js -i app/frontend/tailwind.input.css -o app/frontend/styles.css --minify && node scripts/copy-frontend-assets.js",
-    "check:python": "python -m py_compile app/backend/proxy.py app/backend/izly_client.py tools/generate_schedule.py bots/ticket_panel.py",
+    "check:python": "python -m py_compile app/backend/proxy.py tools/generate_schedule.py bots/ticket_panel.py",
     "check:web": "node scripts/check-frontend.js",
     "pwa:check": "npm run check:python && npm run check:web",
     "cap:sync": "cap sync",

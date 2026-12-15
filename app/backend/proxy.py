@@ -1,8 +1,8 @@
 import json
 import base64
 import hashlib
-import hmac
 import ipaddress
+import hmac
 import os
 import re
 import secrets
@@ -22,14 +22,6 @@ from urllib.parse import quote
 import requests
 from bs4 import BeautifulSoup
 from cryptography.fernet import Fernet, InvalidToken
-
-from izly_client import (
-    IzlyClientError,
-    begin_login as begin_izly_login,
-    logout_session as logout_izly_session,
-    start_session as start_izly_session,
-    sync_session as sync_izly_session,
-)
 
 
 BASE_URL = "https://www.gpu-lr.fr/"
@@ -457,19 +449,6 @@ class SatellysHandler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
 
-    def izly_request_is_local(self):
-        try:
-            peer = ipaddress.ip_address(self.client_address[0].split("%", 1)[0])
-        except ValueError:
-            return False
-        if not (peer.is_private or peer.is_loopback):
-            return False
-
-        origin = self.headers.get("Origin")
-        if not origin:
-            return False
-        return origin in self.allowed_origins()
-
     def allowed_origins(self):
         hosts = {self.headers.get("Host", "")}
         try:
@@ -543,13 +522,7 @@ class SatellysHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         route = self.path.split("?", 1)[0]
-        izly_routes = (
-            "/api/izly/login",
-            "/api/izly/tokenize",
-            "/api/izly/sync",
-            "/api/izly/logout",
-        )
-        if route not in ("/api/emploi-du-temps", "/api/absences", "/api/notes", "/api/homework", "/api/course-marks", "/api/session/logout", *izly_routes):
+        if route not in ("/api/emploi-du-temps", "/api/absences", "/api/notes", "/api/homework", "/api/course-marks", "/api/session/logout"):
             self.send_error(404, "Route inconnue")
             return
         if self.headers.get_content_type() != "application/json":
@@ -557,9 +530,6 @@ class SatellysHandler(SimpleHTTPRequestHandler):
             return
         if not self.request_origin_is_allowed():
             self.send_json(403, {"error": "Origine non autorisée."})
-            return
-        if route in izly_routes and not self.izly_request_is_local():
-            self.send_json(403, {"error": "La synchronisation Izly est réservée au réseau privé local."})
             return
 
         try:
@@ -613,32 +583,6 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                 persistent_store.set_course_mark(owner_hash, course_key, request_data["isDs"])
                 self._send_course_marks(owner_hash)
                 return
-            if route in izly_routes:
-                try:
-                    if route == "/api/izly/login":
-                        result = begin_izly_login(
-                            str(request_data.get("identifier", "")),
-                            str(request_data.get("password", "")),
-                        )
-                        self.send_json(200, result)
-                    elif route == "/api/izly/tokenize":
-                        handle, result = start_izly_session(
-                            str(request_data.get("identifier", "")),
-                            str(request_data.get("password", "")),
-                            str(request_data.get("activationUrl", "")),
-                        )
-                        result["sessionId"] = handle
-                        self.send_json(200, result)
-                    elif route == "/api/izly/sync":
-                        result = sync_izly_session(str(request_data.get("sessionId", "")))
-                        self.send_json(200, result)
-                    else:
-                        logout_izly_session(str(request_data.get("sessionId", "")))
-                        self.send_json(200, {"ok": True})
-                except IzlyClientError as error:
-                    self.send_json(400, {"error": str(error)})
-                return
-
             student_number = str(request_data.get("numeroEtudiant", "") or browser_state.get("numeroEtudiant", "")).strip()
             password = str(request_data.get("password", "") or browser_state.get("password", ""))
             calypso_username = str(request_data.get("calypsoUsername", "") or browser_state.get("calypsoUsername", "")).strip()
@@ -658,9 +602,14 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                         "message": "Identifiants Calypso obligatoires.",
                     })
                     return
+                requested_semester_id = str(request_data.get("semesterId", "") or "").strip()
+                if len(requested_semester_id) > 128:
+                    self.send_json(400, {"error": "Semestre invalide."})
+                    return
                 notes_key = (
                     calypso_username,
                     hashlib.sha256(calypso_password.encode("utf-8")).digest(),
+                    requested_semester_id,
                 )
                 now = time.monotonic()
                 with session_cache_lock:
@@ -668,7 +617,7 @@ class SatellysHandler(SimpleHTTPRequestHandler):
                     if cached_notes and not force_refresh and now - cached_notes[0] < NOTES_TTL:
                         self.send_json(200, cached_notes[1])
                         return
-                notes = get_notes(calypso_username, calypso_password)
+                notes = get_notes(calypso_username, calypso_password, requested_semester_id)
                 if notes.get("authenticated"):
                     with session_cache_lock:
                         expired = [key for key, value in notes_cache.items() if now - value[0] >= NOTES_TTL]
@@ -939,7 +888,7 @@ def get_absences(student_number, password):
     return parse_absences(absence_page.text)
 
 
-def get_notes(username, password):
+def get_notes(username, password, selected_semester_id=""):
     if not username or not password:
         return {"authenticated": False, "message": "Identifiants Calypso obligatoires."}
 
@@ -978,20 +927,25 @@ def get_notes(username, password):
         }
 
     semesters = data.get("semestres", [])
+    available_semester_ids = {
+        str(semester.get("formsemestre_id"))
+        for semester in semesters
+        if isinstance(semester, dict) and semester.get("formsemestre_id") is not None
+    }
+    requested_id = str(selected_semester_id or "").strip()
+    semester_id = requested_id if requested_id in available_semester_ids else ""
+    if not semester_id and semesters:
+        semester_id = str(semesters[-1].get("formsemestre_id") or "")
     report = None
-    if semesters:
-        semester_id = semesters[-1].get("formsemestre_id")
-        if semester_id:
-            report = calypso_data(
-                session,
-                f"relevéEtudiant&semestre={semester_id}",
-            )
+    if semester_id:
+        report = calypso_data(session, f"relevéEtudiant&semestre={quote(semester_id, safe='')}")
     report_view = build_notes_view(report)
     if report_view is not None:
         report_view["student_avatar"] = get_calypso_avatar(session)
     return {
         "authenticated": True,
         "semesters": semesters,
+        "selected_semester_id": semester_id,
         "report": report_view,
         "diagnostic": {
             "semesters_count": len(semesters),
@@ -1040,76 +994,177 @@ def build_notes_view(report):
     if not isinstance(report, dict) or "relevé" not in report:
         return None
     releve = report["relevé"]
-    subjects = []
-    for group_name in ("ressources", "saes"):
-        for code, item in (releve.get(group_name) or {}).items():
-            evaluations = []
-            for evaluation in item.get("evaluations") or []:
-                note = evaluation.get("note") or {}
-                if note.get("value") not in (None, ""):
-                    evaluations.append({
-                        "description": evaluation.get("description") or "Évaluation",
-                        "value": note.get("value"),
-                        "coefficient": evaluation.get("coef"),
-                        "date": evaluation.get("date") or evaluation.get("date_debut") or "",
-                    })
-            average = weighted_average(
-                (evaluation.get("note", {}).get("value"), evaluation.get("coef"))
-                for evaluation in item.get("evaluations") or []
-            )
-            if average or evaluations:
-                subjects.append({
-                    "code": code,
-                    "title": item.get("titre") or code,
-                    "category": "SAE" if group_name == "saes" else "UE",
-                    "average": average,
-                    "evaluations": evaluations,
-                })
+    raw_ues = releve.get("ues") or {}
+    if not isinstance(raw_ues, dict):
+        raw_ues = {}
+
+    def normalize_alias(value):
+        if value is None or isinstance(value, (dict, list, tuple)):
+            return ""
+        return str(value).strip().casefold()
+
+    def aliases(value):
+        if isinstance(value, dict):
+            found = set()
+            for key in ("code", "code_ue", "ue_code", "id", "ue_id", "id_ue", "formsemestre_ue_id", "id_formsemestre_ue", "acronyme", "numero", "titre", "title", "resource_id", "module_id"):
+                if key in value:
+                    alias = normalize_alias(value.get(key))
+                    if alias:
+                        found.add(alias)
+            return found
+        if isinstance(value, (list, tuple, set)):
+            found = set()
+            for child in value:
+                found.update(aliases(child))
+            return found
+        alias = normalize_alias(value)
+        return {alias} if alias else set()
+
+    ue_aliases = {}
     ues = []
-    for code, item in (releve.get("ues") or {}).items():
-        average = (item.get("moyenne") or {}).get("value")
-        ects = item.get("ECTS") or {}
+    for code, raw_item in raw_ues.items():
+        item = raw_item if isinstance(raw_item, dict) else {}
+        ue_identity = {normalize_alias(code)} | aliases(item)
+        ue_identity.discard("")
+        for alias in ue_identity:
+            ue_aliases[alias] = str(code)
+        ects = item.get("ECTS") or item.get("ects") or {}
+        if not isinstance(ects, dict):
+            ects = {}
+        raw_average = item.get("moyenne")
+        average = raw_average.get("value") if isinstance(raw_average, dict) else raw_average
         ues.append({
-            "code": code,
-            "title": item.get("titre") or code,
+            "code": str(code),
+            "title": item.get("titre") or item.get("title") or str(code),
             "average": average,
-            "ects": ects.get("acquis"),
+            "ects": ects.get("acquis", ects.get("acquired")),
             "ects_total": ects.get("total"),
+            "subjects": [],
+            "_raw": item,
         })
+
+    subjects = []
+    evaluation_count = 0
+    for group_name in ("ressources", "saes"):
+        raw_subjects = releve.get(group_name) or {}
+        if not isinstance(raw_subjects, dict):
+            continue
+        for code, raw_item in raw_subjects.items():
+            item = raw_item if isinstance(raw_item, dict) else {}
+            raw_evaluations = item.get("evaluations") or []
+            if not isinstance(raw_evaluations, list):
+                raw_evaluations = []
+            evaluations = []
+            weighted_points = 0.0
+            graded_coefficient = 0.0
+            related_ue_codes = set()
+            for raw_evaluation in raw_evaluations:
+                evaluation = raw_evaluation if isinstance(raw_evaluation, dict) else {}
+                note = evaluation.get("note") or {}
+                if not isinstance(note, dict):
+                    note = {"value": note}
+                value = note.get("value")
+                coefficient = evaluation.get("coef")
+                evaluation_weights = evaluation.get("poids") or {}
+                if isinstance(evaluation_weights, dict):
+                    for raw_ue_code, raw_weight in evaluation_weights.items():
+                        weight = parse_grade(raw_weight)
+                        ue_code = ue_aliases.get(normalize_alias(raw_ue_code))
+                        if ue_code and weight is not None and weight > 0:
+                            related_ue_codes.add(ue_code)
+                grade = parse_grade(value)
+                try:
+                    numeric_coefficient = float(str(coefficient if coefficient not in (None, "") else "1").replace(",", "."))
+                except (TypeError, ValueError):
+                    numeric_coefficient = 1.0
+                if grade is not None and numeric_coefficient > 0:
+                    weighted_points += grade * numeric_coefficient
+                    graded_coefficient += numeric_coefficient
+                evaluations.append({
+                    "description": evaluation.get("description") or evaluation.get("titre") or "Évaluation",
+                    "value": value,
+                    "coefficient": coefficient,
+                    "date": evaluation.get("date") or evaluation.get("date_debut") or "",
+                })
+            evaluation_count += len(evaluations)
+            estimated_average = f"{weighted_points / graded_coefficient:.2f}" if graded_coefficient else None
+            raw_official_average = item.get("moyenne")
+            if isinstance(raw_official_average, dict):
+                raw_official_average = raw_official_average.get("value")
+            official_average = raw_official_average if parse_grade(raw_official_average) is not None else None
+            average = official_average if official_average is not None else estimated_average
+
+            relation_aliases = set()
+            for relation_key in ("ue_code", "code_ue", "ue_id", "id_ue", "formsemestre_ue_id", "id_formsemestre_ue", "unite_enseignement", "unite", "ue"):
+                if relation_key in item:
+                    relation_aliases.update(aliases(item[relation_key]))
+            related_ue_codes.update(ue_aliases[alias] for alias in relation_aliases if alias in ue_aliases)
+            subject_identity = {normalize_alias(code)} | aliases(item)
+            subject_identity.discard("")
+            for ue in ues:
+                reverse_links = set()
+                for relation_key in ("ressources", "resource_ids", "saes", "sae", "subjects", "modules", "matieres", "matières", "elements"):
+                    if relation_key in ue["_raw"]:
+                        reverse_links.update(aliases(ue["_raw"][relation_key]))
+                if subject_identity & reverse_links:
+                    related_ue_codes.add(ue["code"])
+            linked_ue_codes = [ue["code"] for ue in ues if ue["code"] in related_ue_codes]
+            subject = {
+                "code": str(code),
+                "title": item.get("titre") or item.get("title") or str(code),
+                "category": "SAÉ" if group_name == "saes" else "Ressource",
+                "average": average,
+                "official_average": official_average,
+                "estimated_average": estimated_average,
+                "average_source": "calypso" if official_average is not None else "estimated",
+                "graded_coefficient": f"{graded_coefficient:g}" if graded_coefficient else None,
+                "weighted_points": f"{weighted_points:.6f}" if graded_coefficient else "0",
+                "graded_evaluations_count": sum(1 for evaluation in evaluations if parse_grade(evaluation["value"]) is not None),
+                "evaluations": evaluations,
+                "ue_codes": linked_ue_codes,
+                "ue_code": linked_ue_codes[0] if len(linked_ue_codes) == 1 else None,
+            }
+            subjects.append(subject)
+            for ue in ues:
+                if ue["code"] in linked_ue_codes:
+                    ue["subjects"].append(subject)
+
+    for ue in ues:
+        ue.pop("_raw", None)
     semester = releve.get("semestre") or {}
-    graded_ues = [
-        ue for ue in ues
-        if parse_grade(ue["average"]) is not None
-    ]
+    graded_ues = [ue for ue in ues if parse_grade(ue["average"]) is not None]
     missing_ues = [ue for ue in ues if parse_grade(ue["average"]) is None]
-    failed_ues = [
-        ue for ue in graded_ues
-        if parse_grade(ue["average"]) < 10
-    ]
-    computed_average = weighted_average(
-        (ue["average"], ue["ects_total"] or 1)
-        for ue in graded_ues
-    )
-    progression_status = "not_met" if failed_ues else "met"
+    failed_ues = [ue for ue in graded_ues if parse_grade(ue["average"]) < 10]
+    estimated_average = weighted_average((ue["average"], ue["ects_total"] or 1) for ue in graded_ues)
+    official_average = (semester.get("notes") or {}).get("value")
+    progression_status = "not_met" if failed_ues else "pending" if missing_ues else "met"
     rank = semester.get("rang") or {}
+    acquired_values = [parse_grade(ue["ects"]) for ue in ues if ue.get("ects") not in (None, "")]
+    total_values = [parse_grade(ue["ects_total"]) for ue in ues if ue.get("ects_total") not in (None, "")]
+    ects_acquired = sum(value for value in acquired_values if value is not None) if acquired_values else None
+    ects_total = sum(value for value in total_values if value is not None) if total_values else None
     return {
         "date": releve.get("date"),
         "published": releve.get("publie"),
         "formation": (releve.get("formation") or {}).get("titre"),
         "student_name": (releve.get("etudiant") or {}).get("nomprenom"),
         "student_photo_url": (releve.get("etudiant") or {}).get("photo_url"),
-        "general_average": computed_average,
-        "official_average": (semester.get("notes") or {}).get("value"),
+        "general_average": estimated_average,
+        "estimated_average": estimated_average,
+        "official_average": official_average,
         "graded_ue_count": len(graded_ues),
         "rank": rank.get("value"),
         "rank_total": rank.get("total"),
         "progression_status": progression_status,
         "failed_ues": [ue["code"] for ue in failed_ues],
         "missing_ues": [ue["code"] for ue in missing_ues],
+        "ects_acquired": f"{ects_acquired:g}" if ects_acquired is not None else None,
+        "ects_total": f"{ects_total:g}" if ects_total is not None else None,
+        "evaluations_count": evaluation_count,
         "subjects": subjects,
+        "unassigned_subjects": [subject["code"] for subject in subjects if not subject["ue_codes"]],
         "ues": ues,
     }
-
 
 def parse_grade(value):
     if value in (None, "", "~"):

@@ -18,39 +18,70 @@
         }
     </script>
     <style>
-        html, body { margin: 0; min-height: 100%; background: #070b14 !important; color: #f8fafc; }
+        :root {
+            color-scheme: dark;
+            --app-bg: #101216;
+            --app-surface: #1a1d22;
+            --app-surface-soft: #25292f;
+            --app-surface-inset: #14171b;
+            --app-border: #343a43;
+            --app-text: #f3f4f6;
+            --app-muted: #a4acb7;
+            --app-shadow: 0 16px 36px rgba(0, 0, 0, .22);
+            --satellys-accent: #14b8a6;
+            --satellys-accent-soft: #14b8a626;
+            --satellys-accent-dark: #0c7f75;
+            --satellys-accent-contrast: #101216;
+        }
+        html.theme-light {
+            color-scheme: light;
+            --app-bg: #f4f5f7;
+            --app-surface: #ffffff;
+            --app-surface-soft: #f8f9fa;
+            --app-surface-inset: #f0f2f4;
+            --app-border: #dfe3e8;
+            --app-text: #20252b;
+            --app-muted: #66717c;
+            --app-shadow: 0 12px 30px rgba(29, 38, 48, .08);
+        }
+        html, body { margin: 0; min-height: 100%; background-color: var(--app-bg) !important; color: var(--app-text); }
+        body { overflow-x: hidden; background-image: radial-gradient(ellipse at 50% -12%, var(--satellys-accent-soft), transparent 58%), radial-gradient(ellipse at 100% 100%, var(--satellys-accent-soft), transparent 36%) !important; background-attachment: fixed; }
         [x-cloak] { display: none !important; }
-        body { background-color: #070b14; color: #f8fafc; overflow-x: hidden; }
         ::-webkit-scrollbar { display: none; }
         button, input, select { -webkit-tap-highlight-color: transparent; }
         input, select, textarea { max-width: 100%; }
         input[type="color"] { width: 1.5rem !important; height: 1.5rem !important; min-width: 1.5rem; max-width: 1.5rem; }
+        html.theme-light input[type="date"] { color-scheme: light !important; }
+        html.theme-dark input[type="date"] { color-scheme: dark !important; }
         @media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-        }
-        html.theme-light, html.theme-light body { background: #eef3f8 !important; color: #0f172a !important; }
-        html.theme-light .bg-appcard, html.theme-light .bg-\[\#090e1a\], html.theme-light .bg-\[\#111d32\] { background-color: #ffffff !important; }
-        html.theme-light .bg-slate-900, html.theme-light .bg-slate-900\/50, html.theme-light .bg-slate-900\/70, html.theme-light .bg-slate-950\/35, html.theme-light .bg-slate-950\/45 { background-color: #e8eef5 !important; }
-        html.theme-light .border-slate-800, html.theme-light .border-slate-700 { border-color: #cbd5e1 !important; }
-        html.theme-light .text-white { color: #0f172a !important; }
-        html.theme-light .text-slate-300, html.theme-light .text-slate-400, html.theme-light .text-slate-500 { color: #475569 !important; }
-        html.theme-light header .text-white, html.theme-light header .text-cyan-100\/90 { color: #ffffff !important; }
-        html.theme-light .bg-\[\#131f38\]\/95, html.theme-light .bg-\[\#070b14\] { background-color: #e2e8f0 !important; }
-        html.theme-light .bg-slate-800, html.theme-light .bg-slate-800\/70, html.theme-light .bg-slate-700 { background-color: #dbe4ee !important; }
-        html.theme-light input, html.theme-light select, html.theme-light textarea { background-color: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; color-scheme: light; }
-        html.theme-light .bg-amber-400\/10, html.theme-light .bg-amber-400\/15 { color: #92400e !important; }
-        .text-teal-400, .text-teal-300 { color: var(--satellys-accent, #14b8a6) !important; }
-        .border-teal-400 { border-color: var(--satellys-accent, #14b8a6) !important; }
-        .bg-teal-400, .bg-teal-500 { background-color: var(--satellys-accent, #14b8a6) !important; }
-        .from-teal-400 { --tw-gradient-from: var(--satellys-accent, #14b8a6) var(--tw-gradient-from-position) !important; }
-        .to-cyan-500 { --tw-gradient-to: var(--satellys-accent, #14b8a6) var(--tw-gradient-to-position) !important; }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+        html [class~="bg-appcard"], html [class~="bg-[#111d32]"], html [class*="bg-slate-950/35"], html [class*="bg-slate-950/40"], html [class*="bg-slate-950/45"] { background-color: var(--app-surface) !important; }
+        html [class~="bg-[#090e1a]"], html [class~="bg-[#070b14]"] { background-color: var(--app-bg) !important; }
+        html [class*="bg-slate-900"], html [class*="bg-slate-800"], html [class*="bg-slate-700"] { background-color: var(--app-surface-inset) !important; }
+        html [class*="border-slate-800"], html [class*="border-slate-700"] { border-color: var(--app-border) !important; }
+        html [class*="text-slate-200"], html [class*="text-slate-300"], html [class*="text-slate-400"], html [class*="text-slate-500"], html [class*="text-slate-600"] { color: var(--app-muted) !important; }
+        html [class*="text-white"] { color: var(--app-text) !important; }
+        html header [class*="text-white"], html header [class*="text-cyan-100"] { color: #fff !important; }
+        html [class*="text-teal-"], html [class*="text-cyan-"], html [class*="text-indigo-"], html [class*="text-violet-"] { color: var(--satellys-accent) !important; }
+        html [class*="border-teal-"], html [class*="border-cyan-"], html [class*="border-indigo-"], html [class*="border-violet-"] { border-color: color-mix(in srgb, var(--satellys-accent) 38%, var(--app-border)) !important; }
+        html [class~="bg-teal-400"], html [class~="bg-teal-500"], html [class~="bg-teal-600"], html [class~="bg-indigo-500"], html [class~="bg-violet-500"], html [class~="bg-cyan-500"] { background-color: var(--satellys-accent) !important; color: var(--satellys-accent-contrast) !important; }
+        html [class*="bg-teal-"][class*="/"], html [class*="bg-cyan-"][class*="/"], html [class*="bg-indigo-"][class*="/"], html [class*="bg-violet-"][class*="/"] { background-color: var(--satellys-accent-soft) !important; }
+        html [class*="from-teal-"][class*="to-appcard"], html [class*="from-indigo-"][class*="to-appcard"], html [class*="from-violet-"][class*="to-appcard"], html [class*="from-cyan-"][class*="to-appcard"] { background-image: linear-gradient(135deg, var(--satellys-accent-soft), var(--app-surface)) !important; }
+        html [class*="from-teal-"][class*="to-indigo-"], html [class*="from-teal-"][class*="to-cyan-"], html [class*="from-[#00b4d8]"] { background-image: linear-gradient(135deg, var(--satellys-accent), var(--satellys-accent-dark)) !important; }
+        html [class*="bg-[#131f38]"] { background-color: color-mix(in srgb, var(--app-surface) 94%, transparent) !important; }
+        html [class*="ring-offset-[#111d32]"] { --tw-ring-offset-color: var(--app-surface) !important; }
+        html input, html select, html textarea { background-color: var(--app-surface) !important; color: var(--app-text) !important; border-color: var(--app-border) !important; }
+        html input::placeholder, html textarea::placeholder { color: var(--app-muted) !important; opacity: .7; }
+        html :focus-visible { outline-color: var(--satellys-accent) !important; }
+        html.theme-light [class*="shadow"] { box-shadow: var(--app-shadow) !important; }
+        html.theme-light [class*="bg-amber-400/10"], html.theme-light [class*="bg-amber-400/15"] { color: #805500 !important; }
+        html.theme-light [class*="bg-amber-400"] [class*="text-slate-950"] { color: #20252b !important; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans pb-24">
     <div id="launch-screen" role="status" aria-label="Chargement de Satellys Pro"
-        style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#070b14;color:#f8fafc;font-family:Arial,sans-serif">
-        <div style="display:flex;height:80px;width:80px;align-items:center;justify-content:center;border-radius:28px;background:linear-gradient(135deg,#2dd4bf,#06b6d4);font-size:32px;box-shadow:0 12px 40px rgba(20,184,166,.2)">🎓</div>
+        style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--app-bg);color:var(--app-text);font-family:Arial,sans-serif">
+        <div style="display:flex;height:80px;width:80px;align-items:center;justify-content:center;border-radius:28px;background:var(--satellys-header-gradient,linear-gradient(135deg,#2dd4bf,#06b6d4));font-size:32px;box-shadow:0 12px 40px rgba(20,184,166,.2)">🎓</div>
         <strong style="margin-top:20px;font-size:24px">Satellys Pro</strong>
         <span style="margin-top:8px;color:#94a3b8;font-size:13px">Chargement de votre espace…</span>
     </div>
@@ -403,118 +434,76 @@
                 </div>
 
                 <!-- VUE NOTES -->
-                <div x-show="activeTab === 'notes'" class="flex flex-col gap-3.5 py-2" x-cloak>
-                    <div class="flex items-center justify-between px-1">
-                        <div>
-                            <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-teal-400">Calypso</p>
-                            <h2 class="mt-1 text-xl font-extrabold text-white">Mes notes</h2>
-                        </div>
+                <div x-show="activeTab === 'notes'" class="flex flex-col gap-4 py-2" x-cloak>
+                    <div class="flex items-center justify-between gap-3 px-1">
+                        <div><p class="text-[11px] font-bold uppercase tracking-[0.18em] text-teal-400">Calypso · relevé de notes</p><h2 class="mt-1 text-xl font-extrabold text-white">Mes notes</h2></div>
                         <button @click="chargerNotes(true)" :disabled="notesLoading" class="min-h-11 min-w-11 rounded-2xl border border-slate-700 bg-slate-800/70 px-3 py-2 text-xs font-bold text-slate-300 disabled:opacity-50" aria-label="Actualiser les notes">↻</button>
                     </div>
-                    <div x-show="notesLoading" class="rounded-3xl border border-slate-800 bg-appcard p-7 text-center">
-                        <div class="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-teal-400/30 border-t-teal-400"></div>
-                        <p class="text-sm font-bold text-white">Connexion à Calypso</p>
-                    </div>
+                    <div x-show="notesLoading" class="rounded-3xl border border-slate-800 bg-appcard p-7 text-center"><div class="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-teal-400/30 border-t-teal-400"></div><p class="text-sm font-bold text-white">Connexion à Calypso</p></div>
                     <div x-show="!notesLoading && notesAuthRequired" class="rounded-3xl border border-indigo-500/30 bg-indigo-500/10 p-6">
-                        <div class="text-3xl">🎓</div>
-                        <h3 class="mt-3 font-extrabold text-white">Connexion Calypso</h3>
+                        <div class="text-3xl">🎓</div><h3 class="mt-3 font-extrabold text-white">Connexion Calypso</h3>
                         <p class="mt-2 text-xs leading-relaxed text-slate-400">Utilise tes identifiants universitaires Calypso. Ils sont distincts de Satellys.</p>
                         <input x-model="calypsoUsername" type="text" autocomplete="username" placeholder="Identifiant universitaire" class="mt-4 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-xs text-white outline-none focus:border-indigo-400">
                         <input x-model="calypsoPassword" type="password" autocomplete="current-password" placeholder="Mot de passe universitaire" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-xs text-white outline-none focus:border-indigo-400">
                         <button @click="chargerNotes()" class="mt-4 w-full rounded-xl bg-indigo-500 px-4 py-3 text-xs font-extrabold text-white">Charger mes notes</button>
                     </div>
-                    <div x-show="!notesLoading && notesAuthenticated && notesReport" class="grid grid-cols-2 gap-2 rounded-2xl border border-slate-800 bg-slate-900/50 p-1">
-                        <button @click="notesSection = 'ues'"
-                            :class="notesSection === 'ues' ? 'bg-teal-500 text-slate-950 shadow' : 'text-slate-400'"
-                            class="rounded-xl px-3 py-2 text-xs font-extrabold transition">UE</button>
-                        <button @click="notesSection = 'saes'"
-                            :class="notesSection === 'saes' ? 'bg-amber-400 text-slate-950 shadow' : 'text-slate-400'"
-                            class="rounded-xl px-3 py-2 text-xs font-extrabold transition">SAE</button>
-                    </div>
                     <div x-show="!notesLoading && notesError" class="rounded-3xl border border-red-500/30 bg-red-500/10 p-5 text-center text-xs text-red-300" x-text="notesError"></div>
-                    <template x-for="semester in notesSemesters" :key="semester.formsemestre_id || semester.semestre_id">
-                        <div class="rounded-2xl border border-slate-800 bg-appcard p-4">
-                            <div class="flex items-center justify-between">
-                                <span class="font-bold text-white" x-text="semester.titre || 'Semestre'"></span>
-                                <span class="text-xs text-slate-400" x-text="'S' + semester.semestre_id"></span>
-                            </div>
-                        </div>
-                    </template>
-                    <div x-show="!notesLoading && notesReport" class="flex flex-col gap-3">
-                        <div class="rounded-3xl border border-teal-500/25 bg-gradient-to-br from-teal-500/15 to-appcard p-5 shadow-lg">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-300">Moyenne actuelle</p>
-                                    <p class="mt-1 text-4xl font-extrabold text-white" x-text="notesReport?.general_average || '—'"></p>
-                                    <p class="mt-1 text-xs text-slate-400" x-text="`${notesReport?.graded_ue_count || 0} UE notée(s), sans compter les UE vides`"></p>
-                                </div>
-                                <span class="text-3xl">📊</span>
-                            </div>
+
+                    <section x-show="!notesLoading && notesAuthenticated && notesReport" class="flex flex-col gap-4">
+                        <label class="block text-xs font-bold text-slate-300">Semestre
+                            <select x-model="notesSelectedSemesterId" @change="changerSemestreNotes()" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white">
+                                <template x-for="(semester, index) in notesSemesters" :key="semester.formsemestre_id || semester.semestre_id || index"><option :value="String(semester.formsemestre_id || semester.semestre_id || '')" x-text="libelleSemestreNotes(semester, index)"></option></template>
+                            </select>
+                        </label>
+                        <p x-show="notesReport?.date" class="-mt-2 px-1 text-[10px] text-slate-500" x-text="'Date du relevé : ' + notesReport.date"></p>
+                        <div class="grid grid-cols-2 gap-3">
+                            <article class="rounded-3xl border border-teal-500/25 bg-gradient-to-br from-teal-500/15 to-appcard p-4 shadow-lg"><p class="text-[10px] font-bold uppercase tracking-wider text-teal-300">Moyenne officielle</p><p class="mt-2 text-3xl font-extrabold text-white" x-text="formatNote(notesReport?.official_average)"></p><p class="mt-1 text-[10px] text-slate-400">Publiée par Calypso</p></article>
+                            <article class="rounded-3xl border border-slate-800 bg-appcard p-4 shadow-lg"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Estimation Satellys</p><p class="mt-2 text-3xl font-extrabold text-white" x-text="formatNote(notesReport?.estimated_average)"></p><p class="mt-1 text-[10px] leading-relaxed text-slate-500">Indicative, pondérée par les ECTS quand ils sont fournis</p></article>
                         </div>
                         <div class="grid grid-cols-2 gap-3">
-                            <div class="rounded-2xl border border-slate-800 bg-appcard p-4">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rang promo</p>
-                                <p class="mt-2 text-2xl font-extrabold text-white" x-text="notesReport?.rank ? `${notesReport.rank}${notesReport.rank_total ? ' / ' + notesReport.rank_total : ''}` : '—'"></p>
-                            </div>
-                            <div class="rounded-2xl border border-slate-800 bg-appcard p-4">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Passage</p>
-                                <p class="mt-2 text-sm font-extrabold"
-                                    :class="{
-                                        'text-emerald-300': notesReport?.progression_status === 'met',
-                                        'text-amber-300': notesReport?.progression_status === 'pending',
-                                        'text-red-300': notesReport?.progression_status === 'not_met'
-                                    }"
-                                    x-text="libelleProgression(notesReport?.progression_status)"></p>
-                            </div>
+                            <article class="rounded-2xl border border-slate-800 bg-appcard p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Crédits ECTS</p><p class="mt-2 text-xl font-extrabold text-white" x-text="notesReport?.ects_acquired == null ? '—' : notesReport.ects_acquired + ' / ' + (notesReport.ects_total ?? '—')"></p><div x-show="Number(notesReport?.ects_total) > 0" class="mt-2 h-2 overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-teal-400" :style="{width: Math.min(100, (Number(notesReport.ects_acquired || 0) / Number(notesReport.ects_total)) * 100) + '%'}"></div></div></article>
+                            <article class="rounded-2xl border border-slate-800 bg-appcard p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rang de promotion</p><p class="mt-2 text-xl font-extrabold text-white" x-text="notesReport?.rank ? notesReport.rank + (notesReport.rank_total ? ' / ' + notesReport.rank_total : '') : '—'"></p></article>
                         </div>
-                        <div class="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-100">
-                            <p class="font-extrabold">Règle indicative de passage</p>
-                            <p class="mt-1 text-amber-100/70">Le critère est actuellement validé si aucune UE notée n'est sous 10/20. Les notes encore absentes pourront faire évoluer cette situation. La décision officielle appartient au jury.</p>
-                            <p x-show="notesFailedUes().length" class="mt-2 font-bold text-red-300" x-text="'UE sous 10 : ' + notesFailedUes().join(', ')"></p>
-                            <p x-show="notesMissingUes().length" class="mt-2 font-bold text-amber-200" x-text="'UE sans note : ' + notesMissingUes().join(', ')"></p>
+                        <div class="rounded-2xl border border-slate-800 bg-appcard p-4">
+                            <div class="flex items-center justify-between gap-3"><div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Situation du semestre</p><p class="mt-1 text-sm font-extrabold" :class="{'text-emerald-400': notesReport?.progression_status === 'met', 'text-amber-400': notesReport?.progression_status === 'pending', 'text-red-400': notesReport?.progression_status === 'not_met'}" x-text="libelleProgression(notesReport?.progression_status)"></p></div><span class="text-2xl">🎓</span></div>
+                            <p x-show="notesMissingUes().length" class="mt-2 text-[10px] leading-relaxed text-amber-300" x-text="'UE sans moyenne publiée : ' + notesMissingUes().join(', ')"></p><p x-show="notesFailedUes().length" class="mt-2 text-[10px] leading-relaxed text-red-300" x-text="'UE sous 10/20 : ' + notesFailedUes().join(', ')"></p>
+                            <p class="mt-3 border-t border-slate-800 pt-3 text-[10px] leading-relaxed text-slate-500">Seul le jury valide le semestre. Les matières sont rattachées à une UE uniquement si Calypso fournit ce lien.</p>
                         </div>
-                        <template x-for="ue in notesUes()" :key="ue.code">
-                            <div x-show="notesSection === 'ues'" class="rounded-2xl border border-indigo-500/20 bg-indigo-500/10 p-4">
-                                <div class="flex items-center justify-between">
-                                    <div>
-                                        <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300" x-text="ue.code"></p>
-                                        <p class="mt-1 text-sm font-bold text-white" x-text="ue.title"></p>
-                                    </div>
-                                    <strong class="text-lg text-indigo-100" x-text="formatNote(ue.average)"></strong>
-                                </div>
+
+                        <section class="rounded-3xl border border-slate-800 bg-appcard p-4">
+                            <div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-white">Matières et évaluations</h3><p class="mt-1 text-[10px] text-slate-500" x-text="(notesReport?.subjects?.length || 0) + ' matières · ' + (notesReport?.evaluations_count || 0) + ' évaluations'"></p></div><div class="flex shrink-0 gap-1"><button @click="toggleNotesAccordions(true)" class="rounded-lg px-2 py-2 text-[10px] font-bold text-teal-300">Tout ouvrir</button><button @click="toggleNotesAccordions(false)" class="rounded-lg px-2 py-2 text-[10px] font-bold text-slate-400">Replier</button></div></div>
+                            <input x-model.debounce.150ms="notesSearch" type="search" placeholder="Rechercher une matière ou une UE" class="mt-3 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-white">
+                            <div class="mt-2 flex gap-2 overflow-x-auto pb-1"><template x-for="filter in [{id:'all',label:'Tout'}, {id:'below10',label:'Sous 10'}, {id:'missing',label:'Sans moyenne'}]" :key="filter.id"><button @click="notesFilter = filter.id" :class="notesFilter === filter.id ? 'bg-teal-500 text-slate-950' : 'border border-slate-700 text-slate-400'" class="shrink-0 rounded-full px-3 py-2 text-[10px] font-bold" x-text="filter.label"></button></template></div>
+                            <div class="mt-3 flex flex-col gap-3">
+                                <template x-for="ue in notesUesFiltered()" :key="ue.code">
+                                    <details data-note-accordion class="overflow-hidden rounded-2xl border border-indigo-500/25 bg-indigo-500/5">
+                                        <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-3.5"><div class="min-w-0"><p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300" x-text="ue.code"></p><p class="mt-1 truncate text-xs font-extrabold text-white" x-text="ue.title"></p><p class="mt-1 text-[10px] text-slate-500" x-text="ue.subjects.length + ' matière(s) · ' + (ue.ects == null ? 'ECTS inconnus' : ue.ects + ' / ' + (ue.ects_total ?? '—') + ' ECTS')"></p></div><div class="flex shrink-0 items-center gap-2"><span class="text-sm font-extrabold" :class="ue.average == null ? 'text-slate-400' : Number(String(ue.average).replace(',', '.')) < 10 ? 'text-red-400' : 'text-emerald-400'" x-text="formatNote(ue.average)"></span><span class="text-slate-500">⌄</span></div></summary>
+                                        <div class="border-t border-slate-800 p-3">
+                                            <template x-for="subject in ue.subjects" :key="subject.code">
+                                                <article class="mb-2 overflow-hidden rounded-xl border border-slate-800 bg-appcard"><details data-note-accordion>
+                                                    <summary class="flex cursor-pointer list-none items-center justify-between gap-2 p-3"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="text-[9px] font-extrabold text-teal-400" x-text="subject.code"></span><span class="rounded-full bg-slate-800 px-2 py-0.5 text-[8px] font-bold text-slate-400" x-text="subject.category"></span></div><p class="mt-1 text-xs font-bold text-white" x-text="subject.title"></p><p class="mt-1 text-[9px] text-slate-500" x-text="subject.graded_evaluations_count + ' note(s) publiée(s) · ' + subject.evaluations.length + ' évaluation(s)'"></p><p x-show="subject.ue_codes.length > 1" class="mt-1 text-[9px] text-teal-300" x-text="'Compte aussi dans : ' + subject.ue_codes.join(', ')"></p></div><div class="flex shrink-0 items-center gap-2"><span class="text-sm font-extrabold" :class="subject.average == null ? 'text-slate-400' : Number(String(subject.average).replace(',', '.')) < 10 ? 'text-red-400' : 'text-emerald-400'" x-text="formatNote(subject.average)"></span><span class="text-slate-500">⌄</span></div></summary>
+                                                    <div class="border-t border-slate-800 px-3 py-2"><div class="flex items-center justify-between gap-2 py-1 text-[9px] text-slate-500"><span x-text="subject.average_source === 'calypso' ? 'Moyenne officielle de la matière' : 'Moyenne estimée depuis les évaluations'"></span><span x-show="subject.graded_coefficient" x-text="'Coefficients notés : ' + subject.graded_coefficient"></span></div>
+                                                        <template x-for="(evaluation, index) in subject.evaluations" :key="subject.code + '-' + index"><div class="flex items-start justify-between gap-3 border-t border-slate-800 py-2.5"><div class="min-w-0"><p class="text-[10px] font-bold text-slate-200" x-text="evaluation.description"></p><p class="mt-1 text-[9px] text-slate-500" x-text="[evaluation.date, evaluation.coefficient !== null && evaluation.coefficient !== '' ? 'coef. ' + evaluation.coefficient : 'coef. non indiqué'].filter(Boolean).join(' · ')"></p></div><span class="shrink-0 rounded-lg bg-slate-800 px-2 py-1 text-[10px] font-extrabold" :class="evaluation.value == null || evaluation.value === '' || evaluation.value === '~' || !Number.isFinite(Number(String(evaluation.value).replace(',', '.'))) ? 'text-amber-300' : Number(String(evaluation.value).replace(',', '.')) < 10 ? 'text-red-300' : 'text-emerald-300'" x-text="formatNote(evaluation.value)"></span></div></template>
+                                                    </div>
+                                                </details></article>
+                                            </template>
+                                        </div>
+                                    </details>
+                                </template>
+                                <section x-show="notesUnassignedSubjects().length" class="rounded-2xl border border-slate-700 bg-slate-800/30 p-3"><h4 class="text-xs font-extrabold text-white">Matières sans UE indiquée</h4><p class="mt-1 text-[9px] leading-relaxed text-slate-500">Calypso ne fournit pas de rattachement pour ces matières ; elles restent séparées afin de ne pas inventer leur UE.</p>
+                                    <div class="mt-3 flex flex-col gap-2"><template x-for="subject in notesUnassignedSubjects()" :key="subject.code"><article class="overflow-hidden rounded-xl border border-slate-800 bg-appcard"><details data-note-accordion><summary class="flex cursor-pointer list-none items-center justify-between gap-2 p-3"><div class="min-w-0"><p class="text-[9px] font-extrabold text-teal-400" x-text="subject.code"></p><p class="mt-1 text-xs font-bold text-white" x-text="subject.title"></p></div><span class="shrink-0 text-sm font-extrabold" :class="subject.average == null ? 'text-slate-400' : Number(String(subject.average).replace(',', '.')) < 10 ? 'text-red-400' : 'text-emerald-400'" x-text="formatNote(subject.average)"></span></summary><div class="border-t border-slate-800 px-3 py-2"><template x-for="(evaluation, index) in subject.evaluations" :key="subject.code + '-unassigned-' + index"><div class="flex items-start justify-between gap-3 border-t border-slate-800 py-2.5"><div><p class="text-[10px] font-bold text-slate-200" x-text="evaluation.description"></p><p class="mt-1 text-[9px] text-slate-500" x-text="[evaluation.date, evaluation.coefficient !== null && evaluation.coefficient !== '' ? 'coef. ' + evaluation.coefficient : 'coef. non indiqué'].filter(Boolean).join(' · ')"></p></div><span class="shrink-0 text-[10px] font-extrabold" :class="evaluation.value == null || evaluation.value === '' || evaluation.value === '~' || !Number.isFinite(Number(String(evaluation.value).replace(',', '.'))) ? 'text-amber-300' : Number(String(evaluation.value).replace(',', '.')) < 10 ? 'text-red-300' : 'text-emerald-300'" x-text="formatNote(evaluation.value)"></span></div></template></div></details></article></template></div>
+                                </section>
+                                <p x-show="notesUesFiltered().length === 0 && notesUnassignedSubjects().length === 0" class="rounded-xl bg-slate-800/40 p-5 text-center text-xs text-slate-400">Aucune matière ne correspond à ce filtre.</p>
                             </div>
-                        </template>
-                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500"
-                            x-text="notesSection === 'ues' ? 'Ressources et évaluations' : 'Situations d’apprentissage et d’évaluation'"></div>
-                        <template x-for="subject in notesSubjects()" :key="subject.code">
-                            <div class="rounded-2xl border border-slate-800 bg-appcard p-4">
-                                <div class="flex items-center justify-between">
-                                    <div>
-                                        <p class="text-[10px] font-bold uppercase tracking-wider text-teal-400" x-text="subject.code"></p>
-                                        <p class="mt-1 text-sm font-bold text-white" x-text="subject.title"></p>
-                                    </div>
-                                    <strong class="text-lg text-teal-300" x-text="formatNote(subject.average)"></strong>
-                                </div>
-                                <div x-show="subject.evaluations.length" class="mt-3 flex flex-wrap gap-2">
-                                    <template x-for="evaluation in subject.evaluations" :key="evaluation.description + evaluation.value">
-                                        <span class="flex flex-col rounded-lg bg-slate-900 px-3 py-2 text-[10px] text-slate-300">
-                                            <span class="font-bold text-white" x-text="evaluation.description"></span>
-                                            <span class="mt-1 text-teal-300" x-text="formatNote(evaluation.value)"></span>
-                                            <span class="mt-1 text-slate-500" x-text="evaluation.coefficient ? `Coefficient ${evaluation.coefficient}` : 'Coefficient non renseigné'"></span>
-                                            <span x-show="evaluation.date" class="mt-1 text-slate-500" x-text="evaluation.date"></span>
-                                        </span>
-                                    </template>
-                                </div>
-                            </div>
-                        </template>
-                        <div x-show="notesSubjects().length === 0"
-                            class="rounded-2xl border border-slate-800 bg-appcard p-6 text-center text-xs text-slate-500">
-                            Aucune note disponible dans cette section.
-                        </div>
-                    </div>
-                    <div x-show="!notesLoading && notesAuthenticated && notesSemesters.length === 0 && !notesReport" class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
-                        Connexion réussie, mais aucun semestre ou relevé n'est publié pour ce compte.
-                    </div>
+                        </section>
+
+                        <section class="rounded-3xl border border-slate-800 bg-appcard p-4"><h3 class="text-sm font-extrabold text-white">Simuler une prochaine note</h3><p class="mt-1 text-[10px] leading-relaxed text-slate-500">Estimation depuis les notes visibles ; un coefficient absent est compté comme 1. Elle ne modifie pas le relevé Calypso.</p>
+                            <select x-model="notesTargetSubjectCode" class="mt-3 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-white"><option value="">Choisir une matière</option><template x-for="subject in (notesReport?.subjects || [])" :key="subject.code"><option :value="subject.code" x-text="subject.code + ' · ' + subject.title"></option></template></select>
+                            <div class="mt-2 grid grid-cols-2 gap-2"><label class="text-[10px] font-bold text-slate-400">Objectif /20<input x-model="notesTargetAverage" type="number" min="0" max="20" step="0.25" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs"></label><label class="text-[10px] font-bold text-slate-400">Coef. prochaine note<input x-model="notesNextCoefficient" type="number" min="0.01" max="100" step="0.25" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs"></label></div>
+                            <p x-show="notesTargetSubjectCode" class="mt-3 rounded-xl bg-slate-800/50 p-3 text-xs font-bold text-teal-300" x-text="notesTargetResult()"></p>
+                        </section>
+                    </section>
+                    <div x-show="!notesLoading && notesAuthenticated && notesSemesters.length === 0 && !notesReport" class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">Connexion réussie, mais aucun semestre ou relevé n'est publié pour ce compte.</div>
                 </div>
 
                 <!-- VUE DEVOIRS -->
@@ -605,7 +594,8 @@
                             </div>
                         </div>
                         <div class="mt-4">
-                            <p class="text-[11px] font-bold text-slate-300">Couleur d’accent</p>
+                            <p class="text-[11px] font-bold text-slate-300">Couleur de l’interface</p>
+                            <p class="mt-1 text-[10px] leading-relaxed text-slate-500">L’accent suit les boutons, l’en-tête et les dégradés.</p>
                             <div class="mt-2 flex flex-wrap gap-2">
                                 <template x-for="couleur in couleursAccent" :key="couleur.id">
                                     <button @click="appliquerCouleur(couleur.id)" :style="{ backgroundColor: couleur.value }" :class="accentColor === couleur.id ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111d32]' : ''" class="h-9 w-9 rounded-full shadow-sm" :aria-label="couleur.label" :title="couleur.label"></button>
@@ -628,117 +618,7 @@
                             <p class="mt-2 text-[10px] text-slate-500">Les alertes locales fonctionnent lorsque Satellys est ouvert ou installé comme application.</p>
                         </div>
                     </section>
-                    <div class="rounded-3xl border border-violet-500/25 bg-gradient-to-br from-violet-500/15 to-appcard p-5 shadow-lg">
-                        <div class="flex items-start gap-4">
-                            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-500/20 text-2xl">💳</div>
-                            <div>
-                                <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-violet-300">Paiement campus</p>
-                                <h3 class="mt-1 text-lg font-extrabold text-white">Paiement Izly</h3>
-                                <p class="mt-2 text-xs leading-relaxed text-slate-400">
-                                    Consulte ton solde et tes derniers paiements. Le paiement reste géré dans Izly.
-                                </p>
-                            </div>
-                        </div>
-                        <div class="mt-4 rounded-2xl border border-teal-500/20 bg-slate-950/45 p-4">
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <h4 class="text-xs font-extrabold text-white">Solde et paiements en direct</h4>
-                                    <p class="mt-1 text-[10px] leading-relaxed text-slate-400">Actualisation locale non officielle toutes les 5 minutes tant que Satellys reste ouvert.</p>
-                                </div>
-                                <span class="rounded-full bg-teal-500/10 px-2 py-1 text-[9px] font-bold text-teal-300">LOCAL</span>
-                            </div>
-                            <template x-if="!izlySessionId && !izlyActivationRequired">
-                                <div class="mt-3 space-y-2">
-                                    <input x-model="izlyIdentifier" type="text" autocomplete="username" placeholder="E-mail ou identifiant Izly"
-                                        class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-white placeholder:text-slate-500">
-                                    <input x-model="izlyPassword" type="password" autocomplete="current-password" placeholder="Code secret Izly"
-                                        class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-white placeholder:text-slate-500">
-                                    <button @click="commencerConnexionIzly()" :disabled="izlyLoading || !izlyIdentifier || !izlyPassword"
-                                        class="w-full rounded-xl bg-teal-600 px-3 py-2.5 text-xs font-extrabold text-white disabled:opacity-50">
-                                        <span x-text="izlyLoading ? 'Connexion…' : 'Connecter Izly sur ce serveur local'"></span>
-                                    </button>
-                                </div>
-                            </template>
-                            <template x-if="izlyActivationRequired && !izlySessionId">
-                                <div class="mt-3 space-y-2">
-                                    <p class="text-[10px] leading-relaxed text-amber-200">Izly envoie un lien d’activation par SMS ou e-mail. Colle ici le lien complet reçu.</p>
-                                    <input x-model="izlyActivationUrl" type="url" autocomplete="url" placeholder="https://…izly.fr/…"
-                                        class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-white placeholder:text-slate-500">
-                                    <button @click="activerCompteIzly()" :disabled="izlyLoading || !izlyActivationUrl"
-                                        class="w-full rounded-xl bg-teal-600 px-3 py-2.5 text-xs font-extrabold text-white disabled:opacity-50">
-                                        Activer et charger solde + paiements
-                                    </button>
-                                    <button @click="reprendreConnexionIzly()" class="w-full px-3 py-1 text-[10px] text-slate-400">Retour</button>
-                                </div>
-                            </template>
-                            <template x-if="izlySessionId">
-                                <div class="mt-3">
-                                    <div class="flex items-end justify-between gap-2">
-                                        <div>
-                                            <p class="text-[10px] text-slate-400" x-text="izlyProfile ? [izlyProfile.firstName, izlyProfile.lastName].filter(Boolean).join(' ') : 'Compte Izly connecté'"></p>
-                                            <p class="mt-1 text-2xl font-black text-white" x-text="formaterSoldeIzly(izlyBalance)"></p>
-                                            <p class="text-[9px] text-slate-500" x-show="izlyUpdatedAt" x-text="'Mis à jour ' + new Date(izlyUpdatedAt).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})"></p>
-                                        </div>
-                                        <button @click="actualiserIzly()" :disabled="izlyLoading" aria-label="Actualiser le solde et l’historique"
-                                            class="rounded-xl border border-slate-700 px-3 py-2 text-sm text-white disabled:opacity-50">
-                                            <span x-text="izlyLoading ? '…' : '↻'"></span>
-                                        </button>
-                                    </div>
-                                    <div class="mt-3 border-t border-slate-800 pt-2">
-                                        <p class="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Derniers paiements et mouvements</p>
-                                        <template x-if="izlyTransactions.length === 0">
-                                            <p class="py-3 text-center text-[10px] text-slate-500">Aucune opération reçue.</p>
-                                        </template>
-                                        <template x-for="transaction in izlyTransactions.slice(0, 20)" :key="transaction.id">
-                                            <div class="flex items-center justify-between gap-2 border-b border-slate-800/70 py-2">
-                                                <div class="min-w-0">
-                                                    <p class="truncate text-[10px] font-semibold text-slate-200" x-text="transaction.label || 'Opération Izly'"></p>
-                                                    <p class="text-[9px] text-slate-500" x-text="transaction.date"></p>
-                                                </div>
-                                                <p class="shrink-0 text-[10px] font-bold" :class="transaction.amount < 0 ? 'text-white' : 'text-emerald-300'"
-                                                    x-text="formaterSoldeIzly(transaction.amount)"></p>
-                                            </div>
-                                        </template>
-                                    </div>
-                                    <button @click="deconnecterIzly()" class="mt-3 w-full rounded-lg px-3 py-2 text-[10px] font-bold text-slate-400 hover:bg-slate-900">Déconnecter Izly</button>
-                                </div>
-                            </template>
-                            <p x-show="izlySyncError" x-text="izlySyncError" class="mt-3 rounded-xl bg-rose-500/10 px-3 py-2 text-[10px] text-rose-200"></p>
-                            <p class="mt-3 border-t border-slate-800 pt-2 text-[9px] leading-relaxed text-slate-500">
-                                Le code secret est transmis au serveur Satellys puis à Izly. Identifiants et jetons restent en mémoire 8 h maximum ; le navigateur garde seulement un identifiant temporaire dans l’onglet courant. Ferme l’onglet pour effacer la session locale.
-                            </p>
-                        </div>
-                        <a href="https://mon-espace.izly.fr/" target="_blank" rel="noopener noreferrer"
-                            class="mt-3 flex w-full items-center justify-center rounded-2xl bg-violet-500 px-4 py-3 text-xs font-extrabold text-white transition hover:bg-violet-400">
-                            💶 Ouvrir mon compte et mon solde Izly
-                        </a>
-                        <a href="https://mon-espace.izly.fr/Home/Logon?ReturnUrl=%2FHistory" target="_blank" rel="noopener noreferrer"
-                            class="mt-3 block rounded-xl border border-slate-700 bg-slate-900/50 px-3 py-3 text-center text-xs font-bold text-slate-300">
-                            🧾 Voir l’historique et les relevés
-                        </a>
-                        <div class="mt-4 rounded-2xl border border-slate-700 bg-slate-950/40 p-4">
-                            <h4 class="text-xs font-extrabold text-white">Afficher un relevé dans Satellys</h4>
-                            <p class="mt-1 text-[10px] leading-relaxed text-slate-400">Télécharge ton relevé PDF depuis Izly, puis ouvre-le ici. Le document reste sur ton appareil.</p>
-                            <label class="mt-3 block cursor-pointer rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-center text-[10px] font-bold text-slate-200 hover:bg-slate-800">
-                                <span x-text="izlyStatementName || 'Choisir un relevé PDF Izly'"></span>
-                                <input type="file" accept="application/pdf,.pdf" @change="chargerReleveIzly($event)" class="sr-only">
-                            </label>
-                            <template x-if="izlyStatementError">
-                                <p class="mt-2 text-center text-[10px] text-rose-200" x-text="izlyStatementError"></p>
-                            </template>
-                            <template x-if="izlyStatementUrl">
-                                <div class="mt-3 overflow-hidden rounded-xl bg-white">
-                                    <iframe :src="izlyStatementUrl" title="Relevé de compte Izly importé localement" class="h-[28rem] w-full border-0 bg-white"></iframe>
-                                    <a :href="izlyStatementUrl" target="_blank" rel="noopener noreferrer" class="block px-3 py-2 text-center text-xs font-bold text-violet-700">Ouvrir le PDF dans un nouvel onglet</a>
-                                    <button @click="effacerReleveIzly()" class="w-full bg-slate-900 px-3 py-2 text-[10px] font-bold text-slate-300">Fermer le relevé</button>
-                                </div>
-                            </template>
-                        </div>
-                        <ol class="mt-4 space-y-2 text-[11px] leading-relaxed text-slate-400">
-                            <li><span class="font-bold text-violet-300">1.</span> Ouvre ton compte Izly pour consulter le solde ou l’historique.</li>
-                            <li><span class="font-bold text-violet-300">2.</span> Depuis « Profil → Mon contrat », télécharge le relevé PDF si tu veux le consulter ici.</li>
-                        </ol>
-                    </div>
+
                 </div>
 
             </main>
@@ -914,7 +794,6 @@
                 calypsoSessionReady: false,
                 notesReport: null,
                 notesAuthenticated: false,
-                notesSection: 'ues',
                 apiBaseUrl: '',
                 serveurDisponible: null,
                 profileName: '',
@@ -928,26 +807,18 @@
                 offlineSavedAt: '',
                 notificationsPermission: typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
                 couleursAccent: [
-                    { id: 'cyan', label: 'Bleu cyan', value: '#14b8a6', gradient: 'linear-gradient(135deg, #0e7490, #0f766e, #164e63)' },
-                    { id: 'violet', label: 'Violet', value: '#8b5cf6', gradient: 'linear-gradient(135deg, #6d28d9, #7c3aed, #312e81)' },
-                    { id: 'red', label: 'Rouge', value: '#ef4444', gradient: 'linear-gradient(135deg, #b91c1c, #dc2626, #7f1d1d)' },
-                    { id: 'green', label: 'Vert', value: '#22c55e', gradient: 'linear-gradient(135deg, #15803d, #16a34a, #14532d)' },
-                    { id: 'orange', label: 'Orange', value: '#f97316', gradient: 'linear-gradient(135deg, #c2410c, #ea580c, #7c2d12)' }
+                    { id: 'cyan', label: 'Turquoise', value: '#14b8a6' },
+                    { id: 'violet', label: 'Violet', value: '#8b5cf6' },
+                    { id: 'red', label: 'Rouge', value: '#ef4444' },
+                    { id: 'green', label: 'Vert', value: '#22c55e' },
+                    { id: 'orange', label: 'Orange', value: '#f97316' }
                 ],
-                izlyIdentifier: '',
-                izlyPassword: '',
-                izlyActivationUrl: '',
-                izlyActivationRequired: false,
-                izlySessionId: sessionStorage.getItem('satellys.izly.session') || '',
-                izlyProfile: null,
-                izlyBalance: 0,
-                izlyTransactions: [],
-                izlyUpdatedAt: '',
-                izlyLoading: false,
-                izlySyncError: '',
-                izlyStatementUrl: '',
-                izlyStatementName: '',
-                izlyStatementError: '',
+                notesSelectedSemesterId: localStorage.getItem('satellys.notes.semester') || '',
+                notesSearch: '',
+                notesFilter: 'all',
+                notesTargetSubjectCode: '',
+                notesTargetAverage: '10',
+                notesNextCoefficient: '1',
                 devoirs: [],
                 devoirsLoading: false,
                 devoirsError: '',
@@ -981,6 +852,7 @@
                         localStorage.removeItem('calypso.credentials');
                         sessionStorage.removeItem('satellys.credentials');
                         sessionStorage.removeItem('calypso.credentials');
+                        sessionStorage.removeItem('satellys.izly.session');
                         localStorage.removeItem('satellys.izly.session');
                         const response = await fetch(this.apiUrl('/api/session'), { cache: 'no-store' });
                         if (!response.ok) throw new Error(`Session indisponible (HTTP ${response.status}).`);
@@ -1020,16 +892,7 @@
                         networkUnavailable = true;
                     }
                     if (!this.isLoggedIn && networkUnavailable) this.restaurerHorsLigne();
-                    if (this.izlySessionId) this.restaurerSessionIzly();
-                    window.setInterval(() => {
-                        if (document.visibilityState === 'visible' && this.izlySessionId && !this.izlyLoading) {
-                            this.actualiserIzly(false);
-                        }
-                    }, 5 * 60 * 1000);
                     document.addEventListener('visibilitychange', () => {
-                        if (document.visibilityState === 'visible' && this.izlySessionId && !this.izlyLoading) {
-                            this.actualiserIzly(false);
-                        }
                         if (document.visibilityState === 'visible') this.expirerDevoirs();
                     });
                     window.setInterval(() => this.verifierRappels(), 15 * 60 * 1000);
@@ -1086,6 +949,7 @@
                     this.themeMode = mode === 'light' ? 'light' : 'dark';
                     document.documentElement.classList.toggle('theme-light', this.themeMode === 'light');
                     document.documentElement.classList.toggle('dark', this.themeMode === 'dark');
+                    document.documentElement.classList.toggle('theme-dark', this.themeMode === 'dark');
                     document.documentElement.style.colorScheme = this.themeMode;
                     document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', this.themeMode);
                     if (persist) localStorage.setItem('satellys.theme', this.themeMode);
@@ -1098,9 +962,7 @@
                     }
                     const color = this.couleursAccent.find(item => item.id === colorId) || this.couleursAccent[0];
                     this.accentColor = color.id;
-                    document.documentElement.style.setProperty('--satellys-accent', color.value);
-                    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color.value);
-                    document.documentElement.style.setProperty('--satellys-accent-soft', `${color.value}26`);
+                    this.appliquerTeinte(color.value);
                     if (persist) localStorage.setItem('satellys.accent', color.id);
                 },
 
@@ -1108,18 +970,37 @@
                     if (!/^#[0-9a-f]{6}$/i.test(value)) return;
                     this.customAccentColor = value;
                     this.accentColor = 'custom';
-                    document.documentElement.style.setProperty('--satellys-accent', value);
-                    document.documentElement.style.setProperty('--satellys-accent-soft', `${value}26`);
-                    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', value);
+                    this.appliquerTeinte(value);
                     localStorage.setItem('satellys.accent', 'custom');
                     localStorage.setItem('satellys.accentCustom', value);
                 },
 
+                melangerCouleurs(hex, autreHex, partAutre) {
+                    const parse = color => String(color).replace('#', '').match(/.{2}/g).map(channel => parseInt(channel, 16));
+                    const first = parse(hex);
+                    const second = parse(autreHex);
+                    const channels = first.map((channel, index) => Math.round(channel * (1 - partAutre) + second[index] * partAutre));
+                    return `#${channels.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
+                },
+
+                appliquerTeinte(value) {
+                    const root = document.documentElement;
+                    const channels = String(value).slice(1).match(/.{2}/g).map(channel => parseInt(channel, 16) / 255);
+                    const linear = channels.map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+                    const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+                    const base = this.melangerCouleurs(value, '#101216', 0.48);
+                    root.style.setProperty('--satellys-accent', value);
+                    root.style.setProperty('--satellys-accent-soft', `${value}24`);
+                    root.style.setProperty('--satellys-accent-dark', base);
+                    root.style.setProperty('--satellys-accent-contrast', luminance > 0.48 ? '#16181b' : '#ffffff');
+                    root.style.setProperty('--satellys-header-gradient', `linear-gradient(135deg, ${this.melangerCouleurs(value, '#101216', 0.34)}, ${base}, ${this.melangerCouleurs(value, '#101216', 0.58)})`);
+                    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', base);
+                    const launch = document.getElementById('launch-screen');
+                    if (launch) launch.style.background = 'var(--app-bg)';
+                },
+
                 accentGradient() {
-                    if (this.accentColor === 'custom') {
-                        return `linear-gradient(135deg, color-mix(in srgb, ${this.customAccentColor} 78%, white), ${this.customAccentColor}, color-mix(in srgb, ${this.customAccentColor} 65%, black))`;
-                    }
-                    return (this.couleursAccent.find(item => item.id === this.accentColor) || this.couleursAccent[0]).gradient;
+                    return 'var(--satellys-header-gradient, linear-gradient(135deg, #164e63, #0f766e, #111827))';
                 },
 
                 notificationsDisponibles() {
@@ -1418,147 +1299,6 @@
                     }
                 },
 
-                async izlyRequest(route, payload) {
-                    const response = await fetch(this.apiUrl(route), {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                    const result = await response.json();
-                    if (!response.ok) throw new Error(result.error || 'La synchronisation Izly a échoué.');
-                    return result;
-                },
-
-                async commencerConnexionIzly() {
-                    if (this.izlyLoading) return;
-                    this.izlyLoading = true;
-                    this.izlySyncError = '';
-                    try {
-                        await this.izlyRequest('/api/izly/login', {
-                            identifier: this.izlyIdentifier,
-                            password: this.izlyPassword
-                        });
-                        this.izlyActivationRequired = true;
-                    } catch (error) {
-                        this.izlySyncError = error.message || 'Connexion Izly impossible.';
-                    } finally {
-                        this.izlyLoading = false;
-                    }
-                },
-
-                async activerCompteIzly() {
-                    if (this.izlyLoading) return;
-                    this.izlyLoading = true;
-                    this.izlySyncError = '';
-                    try {
-                        const result = await this.izlyRequest('/api/izly/tokenize', {
-                            identifier: this.izlyIdentifier,
-                            password: this.izlyPassword,
-                            activationUrl: this.izlyActivationUrl
-                        });
-                        this.izlySessionId = result.sessionId;
-                        sessionStorage.setItem('satellys.izly.session', result.sessionId);
-                        this.izlyProfile = result.profile;
-                        this.izlyBalance = result.balance;
-                        this.izlyActivationRequired = false;
-                        this.izlyPassword = '';
-                        this.izlyActivationUrl = '';
-                        await this.actualiserIzly(false);
-                    } catch (error) {
-                        this.izlySyncError = error.message || 'Activation Izly impossible.';
-                    } finally {
-                        this.izlyLoading = false;
-                    }
-                },
-
-                reprendreConnexionIzly() {
-                    this.izlyActivationRequired = false;
-                    this.izlyActivationUrl = '';
-                    this.izlySyncError = '';
-                },
-
-                async restaurerSessionIzly() {
-                    try {
-                        await this.actualiserIzly(false);
-                    } catch {
-                        sessionStorage.removeItem('satellys.izly.session');
-                    localStorage.removeItem('satellys.izly.session');
-                        this.izlySessionId = '';
-                    }
-                },
-
-                async actualiserIzly(showLoading = true) {
-                    if (!this.izlySessionId) return;
-                    if (showLoading) this.izlyLoading = true;
-                    this.izlySyncError = '';
-                    try {
-                        const result = await this.izlyRequest('/api/izly/sync', {
-                            sessionId: this.izlySessionId
-                        });
-                        this.izlyProfile = result.profile;
-                        this.izlyBalance = result.balance;
-                        this.izlyTransactions = result.transactions || [];
-                        this.izlyUpdatedAt = result.updatedAt || '';
-                    } catch (error) {
-                        this.izlySyncError = error.message || 'Actualisation Izly impossible.';
-                        if (this.izlySyncError.toLowerCase().includes('session') || this.izlySyncError.toLowerCase().includes('expir')) {
-                            sessionStorage.removeItem('satellys.izly.session');
-                    localStorage.removeItem('satellys.izly.session');
-                            this.izlySessionId = '';
-                        }
-                    } finally {
-                        if (showLoading) this.izlyLoading = false;
-                    }
-                },
-
-                async deconnecterIzly() {
-                    const handle = this.izlySessionId;
-                    this.izlyLoading = true;
-                    try {
-                        if (handle) await this.izlyRequest('/api/izly/logout', { sessionId: handle });
-                    } catch {}
-                    sessionStorage.removeItem('satellys.izly.session');
-                    localStorage.removeItem('satellys.izly.session');
-                    this.izlySessionId = '';
-                    this.izlyProfile = null;
-                    this.izlyBalance = 0;
-                    this.izlyTransactions = [];
-                    this.izlyUpdatedAt = '';
-                    this.izlySyncError = '';
-                    this.izlyLoading = false;
-                },
-
-                formaterSoldeIzly(value) {
-                    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(value) || 0);
-                },
-
-                chargerReleveIzly(event) {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    if (!file) return;
-
-                    this.effacerReleveIzly();
-                    if (file.size > 20 * 1024 * 1024) {
-                        this.izlyStatementError = 'Le relevé dépasse la limite de 20 Mo.';
-                        return;
-                    }
-                    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-                        this.izlyStatementError = 'Choisis un relevé PDF téléchargé depuis Izly.';
-                        return;
-                    }
-
-                    this.izlyStatementUrl = URL.createObjectURL(file);
-                    this.izlyStatementName = file.name;
-                    this.izlyStatementError = '';
-                },
-
-                effacerReleveIzly() {
-                    if (this.izlyStatementUrl) URL.revokeObjectURL(this.izlyStatementUrl);
-                    this.izlyStatementUrl = '';
-                    this.izlyStatementName = '';
-                    this.izlyStatementError = '';
-                },
-
                 async chargerNotes(forceRefresh = false) {
                     if (!this.isLoggedIn || this.notesLoading) return;
                     if (!this.calypsoUsername || (!this.calypsoPassword && !this.calypsoSessionReady)) {
@@ -1566,7 +1306,7 @@
                         this.notesError = '';
                         return;
                     }
-                    const cacheKey = `${this.numEtudiant.trim()}\n${this.calypsoUsername.trim()}\n${this.calypsoPassword}`;
+                    const cacheKey = `${this.numEtudiant.trim()}\n${this.calypsoUsername.trim()}\n${this.calypsoPassword}\n${this.notesSelectedSemesterId}`;
                     if (!forceRefresh && this.notesAuthenticated && this.notesCacheKey === cacheKey) return;
                     this.notesLoading = true;
                     this.notesError = '';
@@ -1582,6 +1322,7 @@
                                 password: this.password,
                                 calypsoUsername: this.calypsoUsername,
                                 calypsoPassword: this.calypsoPassword,
+                                semesterId: this.notesSelectedSemesterId,
                                 forceRefresh
                             }),
                             signal: controller.signal
@@ -1593,12 +1334,14 @@
                         this.notesError = data.authenticated ? '' : (data.message || '');
                         this.notesAuthUrl = data.auth_url || '';
                         this.notesSemesters = data.semesters || [];
+                        this.notesSelectedSemesterId = String(data.selected_semester_id || this.notesSelectedSemesterId || '');
+                        if (this.notesSelectedSemesterId) localStorage.setItem('satellys.notes.semester', this.notesSelectedSemesterId);
                         this.notesReport = data.report || null;
                         this.profileName = data.report?.student_name || this.profileName;
                         this.profilePhotoUrl = data.report?.student_avatar || data.report?.student_photo_url || this.profilePhotoUrl;
                         if (data.authenticated) {
                             this.calypsoSessionReady = true;
-                            this.notesCacheKey = cacheKey;
+                            this.notesCacheKey = `${this.numEtudiant.trim()}\n${this.calypsoUsername.trim()}\n${this.calypsoPassword}\n${this.notesSelectedSemesterId}`;
                         } else {
                             this.notesCacheKey = '';
                         }
@@ -1614,17 +1357,15 @@
 
                 formatNote(value) {
                     if (value === null || value === undefined || value === '' || value === '~') return '—';
-                    return `${String(value).replace('.', ',')}/20`;
+                    const text = String(value);
+                    return Number.isFinite(Number(text.replace(',', '.'))) ? `${text.replace('.', ',')}/20` : text;
                 },
 
                 libelleProgression(status) {
-                    if (status === 'met') return 'Critère atteint';
-                    if (status === 'not_met') return 'Critère non atteint';
+                    if (status === 'met') return 'Aucune UE sous 10 (indicatif)';
+                    if (status === 'not_met') return 'Au moins une UE sous 10 (indicatif)';
+                    if (status === 'pending') return 'Notes manquantes';
                     return 'Non disponible';
-                },
-
-                notesUes() {
-                    return Array.isArray(this.notesReport?.ues) ? this.notesReport.ues : [];
                 },
 
                 notesFailedUes() {
@@ -1635,10 +1376,61 @@
                     return Array.isArray(this.notesReport?.missing_ues) ? this.notesReport.missing_ues : [];
                 },
 
-                notesSubjects() {
-                    const subjects = Array.isArray(this.notesReport?.subjects) ? this.notesReport.subjects : [];
-                    const category = this.notesSection === 'ues' ? 'UE' : 'SAE';
-                    return subjects.filter(subject => subject.category === category);
+                async changerSemestreNotes() {
+                    this.notesCacheKey = '';
+                    this.notesTargetSubjectCode = '';
+                    await this.chargerNotes(true);
+                },
+
+                libelleSemestreNotes(semester, index) {
+                    const title = semester?.titre || semester?.titre_num || semester?.annee_scolaire || '';
+                    const number = semester?.semestre_id ? `S${semester.semestre_id}` : `Semestre ${index + 1}`;
+                    return title ? `${number} · ${title}` : number;
+                },
+
+                notesSubjectsFiltered() {
+                    const query = this.notesSearch.trim().toLocaleLowerCase('fr');
+                    return (Array.isArray(this.notesReport?.subjects) ? this.notesReport.subjects : []).filter(subject => {
+                        const average = subject.average == null ? null : Number(String(subject.average).replace(',', '.'));
+                        if (this.notesFilter === 'below10' && !(average !== null && Number.isFinite(average) && average < 10)) return false;
+                        if (this.notesFilter === 'missing' && average !== null && Number.isFinite(average)) return false;
+                        if (!query) return true;
+                        return `${subject.code || ''} ${subject.title || ''} ${subject.category || ''} ${subject.ue_codes?.join(' ') || subject.ue_code || ''}`.toLocaleLowerCase('fr').includes(query);
+                    });
+                },
+
+                notesUesFiltered() {
+                    const query = this.notesSearch.trim().toLocaleLowerCase('fr');
+                    const filtered = this.notesSubjectsFiltered();
+                    const allSubjects = Array.isArray(this.notesReport?.subjects) ? this.notesReport.subjects : [];
+                    return (Array.isArray(this.notesReport?.ues) ? this.notesReport.ues : []).map(ue => {
+                        const ueMatches = query && `${ue.code || ''} ${ue.title || ''}`.toLocaleLowerCase('fr').includes(query);
+                        const subjects = filtered.filter(subject => (subject.ue_codes || []).includes(ue.code));
+                        return { ...ue, subjects: ueMatches && this.notesFilter === 'all' ? allSubjects.filter(subject => (subject.ue_codes || []).includes(ue.code)) : subjects, ueMatches };
+                    }).filter(ue => ue.subjects.length || ue.ueMatches || (!query && this.notesFilter === 'all'));
+                },
+
+                notesUnassignedSubjects() {
+                    return this.notesSubjectsFiltered().filter(subject => !(subject.ue_codes || []).length);
+                },
+
+                toggleNotesAccordions(open) {
+                    document.querySelectorAll('[data-note-accordion]').forEach(item => { item.open = open; });
+                },
+
+                notesTargetResult() {
+                    const subject = (this.notesReport?.subjects || []).find(item => item.code === this.notesTargetSubjectCode);
+                    if (!subject) return 'Choisis une matière pour afficher le calcul.';
+                    const target = Number(String(this.notesTargetAverage).replace(',', '.'));
+                    const nextCoefficient = Number(String(this.notesNextCoefficient).replace(',', '.'));
+                    const currentCoefficient = Number(subject.graded_coefficient || 0);
+                    const weightedPoints = Number(subject.weighted_points || 0);
+                    if (!Number.isFinite(target) || target < 0 || target > 20 || !Number.isFinite(nextCoefficient) || nextCoefficient <= 0) return 'Saisis un objectif de 0 à 20 et un coefficient positif.';
+                    if (currentCoefficient <= 0) return 'Il faut une note publiée avec un coefficient pour calculer un objectif.';
+                    const required = (target * (currentCoefficient + nextCoefficient) - weightedPoints) / nextCoefficient;
+                    if (required <= 0) return `Objectif déjà atteint avec les notes connues (moyenne estimée ${this.formatNote(subject.estimated_average)}).`;
+                    if (required > 20) return `Il faudrait ${required.toFixed(2).replace('.', ',')}/20 : cet objectif n'est pas atteignable avec une seule note.`;
+                    return `Il te faudrait environ ${required.toFixed(2).replace('.', ',')}/20 à la prochaine évaluation.`;
                 },
 
                 mettreAJourJours() {

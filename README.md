@@ -86,8 +86,8 @@ Le CSS compilé et le fichier Alpine.js local sont versionnés avec l’applicat
 
 ## Hébergement Azure et restauration GitHub
 
-Le proxy Python doit rester en fonctionnement pour les notes et Izly. Le Pack
-GitHub Education donne accès à Azure for Students sous forme de crédits, pas à
+Le proxy Python reste nécessaire pour l’emploi du temps, les absences et les notes.
+Le Pack GitHub Education donne accès à Azure for Students sous forme de crédits, pas à
 un VPS gratuit permanent. Pour conserver le caractère privé de Satellys, cette
 configuration lance le proxy uniquement sur `127.0.0.1` dans la VM, puis le
 partage avec **Tailscale Serve** en HTTPS, uniquement aux appareils de ton
@@ -194,9 +194,6 @@ séparés par compte étudiant. Chaque déploiement conserve aussi une copie
 chiffrée de cet état dans `/var/backups/satellys`. Ne versionne jamais ce
 dossier sur GitHub : il contient la clé qui protège les sessions.
 
-Les sessions Izly en mémoire expirent lors du redémarrage du service ;
-reconnecte Izly après une mise à jour.
-
 Azure désactive l’abonnement lorsque les crédits sont épuisés, sauf si tu
 choisis explicitement de passer en paiement à l’usage. Le serveur reste une VM
 payante potentielle hors des quotas/crédits Azure ; surveille le coût réel dans
@@ -231,46 +228,3 @@ npm run pwa:check
 ```
 
 Le proxy Python reste indispensable pour les données dynamiques Satellys et Calypso.
-
-## Izly
-
-Depuis **Profil → Izly**, Satellys peut se connecter au compte Izly, afficher le
-solde et synchroniser les opérations automatiquement toutes les cinq minutes
-pendant que l’application est ouverte. La première connexion demande de coller
-le lien d’activation envoyé par Izly. L’identifiant et le mot de passe sont
-transmis au proxy Python qui tourne sur le PC, puis directement au service Izly.
-Le proxy garde les données de session et le mot de passe en mémoire uniquement
-pour renouveler la session ; ils expirent au bout de huit heures ou à l’arrêt du
-proxy. Le navigateur mémorise les identifiants Satellys/Calypso dans son
-stockage local pour reconnecter automatiquement l’application ; **Déconnexion**
-les efface. Il conserve aussi un identifiant de session Izly pendant huit
-heures maximum. Les routes Izly de Satellys
-refusent les connexions hors réseau privé/local. La synchronisation Izly ne
-fonctionne donc pas via VS Code Port Forwarding. Sur le Wi-Fi local, le code
-secret transite en HTTP vers le proxy de ton PC ; cette liaison n’est pas
-chiffrée par la configuration actuelle. Les notes restent en mémoire dans
-l’interface pendant la session et ne se rechargent qu’à la demande ; le bouton
-d’actualisation force une nouvelle récupération. Le proxy garde sa copie cinq
-minutes pour accélérer les demandes répétées.
-
-Les appels de synchronisation utilisent des endpoints SOAP/REST non documentés
-et peuvent cesser de fonctionner si Izly les modifie. Ils sont indépendants de
-l’API publique Logica2 réservée aux logiciels CROUS/marchands. L’import local
-d’un relevé PDF reste disponible en complément. L’affichage du QR est masqué
-pour le moment.
-
-### Analyse de Zeru et licence
-
-Le client local s’appuie sur le flux technique de [Zeru](https://github.com/yannouuuu/Zeru),
-un client iOS non officiel. Cette adaptation du protocole est distribuée sous
-GPL-3.0 ; le texte de la licence est conservé dans
-[references/LICENSE-Zeru-GPL-3.0.txt](references/LICENSE-Zeru-GPL-3.0.txt).
-Satellys reste un projet personnel ; toute redistribution de cette adaptation
-doit respecter la GPL-3.0 et ses obligations sur le code source correspondant.
-
-### API Izly documentée
-
-L’inventaire des 39 opérations du Swagger Logica2 est dans
-[references/izly_api_audit.md](references/izly_api_audit.md). Ce Swagger décrit
-des routes marchandes avec clé API, tandis que la synchronisation étudiante
-locale s’appuie sur les appels non documentés utilisés par Zeru.
