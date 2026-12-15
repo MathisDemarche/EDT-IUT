@@ -11,7 +11,6 @@
     <meta name="color-scheme" content="dark">
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="styles.css">
-    <script defer src="vendor/alpine.min.js"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
@@ -651,6 +650,10 @@
 
     </div>
 
+    <script defer src="modules/catalog.js"></script>
+    <script defer src="modules/calendar.js"></script>
+    <script defer src="modules/theme.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="vendor/alpine.min.js"></script>
 </body>
 </html>
