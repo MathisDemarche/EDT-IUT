@@ -6,7 +6,8 @@ Application web mobile pour l'emploi du temps, les absences et les notes de l'IU
 
 ```text
 app/
-  backend/proxy.py                 Proxy local Satellys/Calypso et serveur HTTP
+  backend/proxy.py                 Serveur HTTP, routes et assemblage des services
+  backend/gpu_parsers.py           Analyse des absences et calendriers GPU
   frontend/index.html              Structure HTML et liaisons Alpine.js
   frontend/app.js                  État et comportements du frontend
   frontend/app.css                 Thèmes et mises en page
