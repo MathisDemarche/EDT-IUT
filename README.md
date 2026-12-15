@@ -24,7 +24,7 @@ app/
   backend/grades.py                Normalisation des notes et moyennes
   frontend/index.html              Structure HTML et liaisons Alpine.js
   frontend/app.js                  État et comportements du frontend
-  frontend/modules/                Catalogue, calendrier et thème (extraction progressive)
+  frontend/modules/                Catalogue, calendrier, thème et notes
   frontend/app.css                 Thèmes et mises en page
   frontend/sw.js                   Cache PWA et événements hors ligne
 docs/architecture.md               Découpage actuel et étapes de migration

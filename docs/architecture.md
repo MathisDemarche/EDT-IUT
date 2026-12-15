@@ -18,6 +18,7 @@ routes, DOM, API payloads, and deployment entry point intact:
 - `app/frontend/modules/catalog.js`: IUT subject catalog.
 - `app/frontend/modules/calendar.js`: ISO week and year calculations.
 - `app/frontend/modules/theme.js`: theme, accent, and display-mode actions.
+- `app/frontend/modules/notes.js`: Calypso notes, semester filtering, and grade projections.
 - `app/frontend/styles.css`: generated Tailwind utilities.
 - `app/frontend/sw.js`: offline shell and static asset cache.
 
@@ -70,8 +71,8 @@ app/
 1. **Separate frontend assets.** Done: inline CSS and JavaScript are cached
    separately. Preserve the current app behavior and HTTP API.
 2. **Split frontend behavior by feature.** In progress: subject catalog,
-   calendar helpers, and theme actions are separate modules. Next, extract
-   notes and homework behavior while keeping one Alpine app state and API.
+   calendar, theme and notes actions are separate modules. Next, extract
+   homework and absence behavior while keeping one Alpine app state and API.
 3. **Split backend parsing and Calypso.** Done: absence/iCalendar parsing,
    note normalization, and Calypso calls are extracted while API responses stay
    stable.

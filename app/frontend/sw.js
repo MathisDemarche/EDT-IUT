@@ -1,4 +1,4 @@
-const CACHE_NAME = 'satellys-shell-v33';
+const CACHE_NAME = 'satellys-shell-v34';
 const SHELL = [
   './index.html',
   './app.css',
@@ -7,6 +7,7 @@ const SHELL = [
   './modules/catalog.js',
   './modules/calendar.js',
   './modules/theme.js',
+  './modules/notes.js',
   './vendor/alpine.min.js',
   './manifest.json',
   './icons/icon-192.svg',
