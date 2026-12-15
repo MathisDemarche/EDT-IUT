@@ -1033,8 +1033,22 @@ def build_notes_view(report):
             ects = {}
         raw_average = item.get("moyenne")
         average = raw_average.get("value") if isinstance(raw_average, dict) else raw_average
-        raw_rank = item.get("rang") or item.get("rank") or {}
-        ue_rank = raw_rank.get("value") if isinstance(raw_rank, dict) else raw_rank
+        module_summaries = {}
+        for group_name in ("ressources", "saes"):
+            raw_modules = item.get(group_name) or {}
+            if not isinstance(raw_modules, dict):
+                continue
+            for module_code, raw_summary in raw_modules.items():
+                summary = raw_summary if isinstance(raw_summary, dict) else {}
+                module_average = summary.get("moyenne")
+                if isinstance(module_average, dict):
+                    module_average = module_average.get("value")
+                module_summaries[normalize_alias(module_code)] = {
+                    "average": module_average,
+                    "coefficient": summary.get("coef"),
+                }
+        raw_rank = item.get("rang") or item.get("rank") or (raw_average if isinstance(raw_average, dict) else {})
+        ue_rank = raw_rank.get("value", raw_rank.get("rang")) if isinstance(raw_rank, dict) else raw_rank
         ue_rank_total = raw_rank.get("total") if isinstance(raw_rank, dict) else None
         raw_bonus = item.get("bonus") or item.get("bonus_malus") or 0
         raw_malus = item.get("malus") or 0
@@ -1055,6 +1069,7 @@ def build_notes_view(report):
             "ects": ects.get("acquis", ects.get("acquired")),
             "ects_total": ects.get("total"),
             "subjects": [],
+            "_module_summaries": module_summaries,
             "_raw": item,
         })
 
@@ -1132,7 +1147,30 @@ def build_notes_view(report):
                         reverse_links.update(aliases(ue["_raw"][relation_key]))
                 if subject_identity & reverse_links:
                     related_ue_codes.add(ue["code"])
+            official_ue_summaries = {}
+            for ue in ues:
+                for module_alias, summary in ue["_module_summaries"].items():
+                    if module_alias in subject_identity:
+                        related_ue_codes.add(ue["code"])
+                        official_ue_summaries[ue["code"]] = summary
             linked_ue_codes = [ue["code"] for ue in ues if ue["code"] in related_ue_codes]
+            ue_coefficients = {}
+            ue_averages = {}
+            ue_average_sources = {}
+            for ue_code in linked_ue_codes:
+                summary = official_ue_summaries.get(ue_code) or {}
+                coefficient = parse_grade(summary.get("coefficient"))
+                if coefficient is not None and coefficient > 0:
+                    ue_coefficients[ue_code] = f"{coefficient:g}"
+                elif subject_ue_coefficients.get(ue_code, 0) > 0:
+                    ue_coefficients[ue_code] = f"{subject_ue_coefficients[ue_code]:g}"
+                summary_average = summary.get("average")
+                if parse_grade(summary_average) is not None:
+                    ue_averages[ue_code] = str(summary_average)
+                    ue_average_sources[ue_code] = "calypso"
+                elif ue_graded_coefficients.get(ue_code, 0) > 0:
+                    ue_averages[ue_code] = f"{ue_weighted_points[ue_code] / ue_graded_coefficients[ue_code]:.2f}"
+                    ue_average_sources[ue_code] = "estimated"
             subject = {
                 "code": str(code),
                 "title": item.get("titre") or item.get("title") or str(code),
@@ -1146,8 +1184,9 @@ def build_notes_view(report):
                 "graded_evaluations_count": sum(1 for evaluation in evaluations if parse_grade(evaluation["value"]) is not None),
                 "evaluations": evaluations,
                 "ue_codes": linked_ue_codes,
-                "ue_coefficients": {ue_code: f"{subject_ue_coefficients[ue_code]:g}" for ue_code in linked_ue_codes if subject_ue_coefficients.get(ue_code, 0) > 0},
-                "ue_averages": {ue_code: f"{ue_weighted_points[ue_code] / ue_graded_coefficients[ue_code]:.2f}" for ue_code in linked_ue_codes if ue_graded_coefficients.get(ue_code, 0) > 0},
+                "ue_coefficients": ue_coefficients,
+                "ue_averages": ue_averages,
+                "ue_average_sources": ue_average_sources,
                 "ue_code": linked_ue_codes[0] if len(linked_ue_codes) == 1 else None,
             }
             subjects.append(subject)
@@ -1157,11 +1196,15 @@ def build_notes_view(report):
 
     for ue in ues:
         if parse_grade(ue["average"]) is None:
+            ue_subjects = [subject for subject in ue["subjects"] if parse_grade(subject.get("ue_averages", {}).get(ue["code"])) is not None]
             ue["average"] = weighted_average(
-                (subject.get("ue_averages", {}).get(ue["code"]), subject.get("ue_coefficients", {}).get(ue["code"]))
-                for subject in ue["subjects"]
+                (subject["ue_averages"][ue["code"]], subject.get("ue_coefficients", {}).get(ue["code"]))
+                for subject in ue_subjects
             )
+            if ue_subjects and all(subject.get("ue_average_sources", {}).get(ue["code"]) == "calypso" for subject in ue_subjects):
+                ue["average_source"] = "calypso"
         ue.pop("_raw", None)
+        ue.pop("_module_summaries", None)
     semester = releve.get("semestre") or {}
     graded_ues = [ue for ue in ues if parse_grade(ue["average"]) is not None]
     missing_ues = [ue for ue in ues if parse_grade(ue["average"]) is None]
