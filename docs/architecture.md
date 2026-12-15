@@ -27,7 +27,9 @@ normalization live in `app/backend/calypso_client.py` and
 `app/backend/storage.py`; HTTP transport lives in `app/backend/http_handler.py`;
 session, homework/DS, and student-data routes live in
 `app/backend/session_routes.py`, `app/backend/planning_routes.py`, and
-`app/backend/student_data_routes.py`. The existing API responses are preserved.
+`app/backend/student_data_routes.py`. Cookie/session lifecycle is isolated in
+`app/backend/browser_sessions.py`; homework field checks live in
+`app/backend/planning_validation.py`. The existing API responses are preserved.
 
 ## Target shape
 

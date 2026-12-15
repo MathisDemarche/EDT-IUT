@@ -3,10 +3,12 @@
 from datetime import datetime
 
 if __package__:
+    from .browser_sessions import get_browser_session
     from .planning_routes import get_course_marks, get_homework, post_course_marks, post_homework
     from .session_routes import get_session_status, logout
     from .student_data_routes import post_student_data
 else:
+    from browser_sessions import get_browser_session
     from planning_routes import get_course_marks, get_homework, post_course_marks, post_homework
     from session_routes import get_session_status, logout
     from student_data_routes import post_student_data
@@ -45,7 +47,7 @@ def dispatch_post(handler, route, request_data):
     if route == "/api/session/logout":
         logout(handler)
         return
-    browser_state = handler._get_browser_session()
+    browser_state = get_browser_session(handler)
     if route == "/api/homework":
         post_homework(handler, request_data, browser_state)
     elif route == "/api/course-marks":

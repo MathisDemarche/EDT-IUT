@@ -5,10 +5,12 @@ import threading
 import time
 
 if __package__:
+    from .browser_sessions import save_browser_session
     from .calypso_client import get_notes
     from .gpu_client import get_absences, get_session
     from .schedule_service import get_schedule
 else:
+    from browser_sessions import save_browser_session
     from calypso_client import get_notes
     from gpu_client import get_absences, get_session
     from schedule_service import get_schedule
@@ -45,7 +47,7 @@ def post_student_data(handler, route, request_data, browser_state):
         return
 
     session, session_lock, gpu_profile = get_session(student_number, password)
-    handler._save_browser_session(student_number, password, gpu_profile=gpu_profile)
+    save_browser_session(handler, student_number, password, gpu_profile=gpu_profile)
     events = get_schedule(
         session,
         session_lock,
@@ -90,7 +92,8 @@ def post_notes(handler, student_number, password, username, calypso_password, re
             if len(notes_cache) >= 64:
                 notes_cache.pop(next(iter(notes_cache)))
             notes_cache[notes_key] = (time.monotonic(), notes)
-        handler._save_browser_session(
+        save_browser_session(
+            handler,
             student_number if student_number and password else None,
             password if student_number and password else None,
             username,
@@ -109,7 +112,7 @@ def post_absences(handler, student_number, password, year, force_refresh):
             handler.send_json(200, {"absences": cached_absences[1]})
             return
     absences = get_absences(student_number, password)
-    handler._save_browser_session(student_number, password)
+    save_browser_session(handler, student_number, password)
     cache_put(absence_cache, absence_key, absences, ABSENCE_TTL)
     handler.send_json(200, {"absences": absences})
 

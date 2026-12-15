@@ -3,46 +3,52 @@
 import sqlite3
 
 if __package__:
+    from .browser_sessions import browser_session_is_authenticated, get_browser_session
+    from .planning_validation import homework_date, homework_text
     from .storage import persistent_store
 else:
+    from browser_sessions import browser_session_is_authenticated, get_browser_session
+    from planning_validation import homework_date, homework_text
     from storage import persistent_store
 
 
 def get_homework(handler):
-    state = handler._get_browser_session()
-    if not handler._browser_session_is_authenticated(state):
+    state = get_browser_session(handler)
+    if not browser_session_is_authenticated(state):
         handler.send_json(401, {"error": "Connecte-toi pour consulter tes devoirs."})
         return
     try:
-        handler._send_homework(handler._homework_owner_hash(state))
+        owner_hash = persistent_store.owner_hash(str(state["numeroEtudiant"]))
+        handler.send_json(200, {"items": persistent_store.homework_list(owner_hash)})
     except (OSError, sqlite3.Error) as error:
         handler.send_json(503, {"error": f"Devoirs indisponibles : {error}"})
 
 
 def get_course_marks(handler):
-    state = handler._get_browser_session()
-    if not handler._browser_session_is_authenticated(state):
+    state = get_browser_session(handler)
+    if not browser_session_is_authenticated(state):
         handler.send_json(401, {"error": "Connecte-toi pour consulter tes évaluations."})
         return
     try:
-        handler._send_course_marks(handler._homework_owner_hash(state))
+        owner_hash = persistent_store.owner_hash(str(state["numeroEtudiant"]))
+        handler.send_json(200, {"items": persistent_store.course_marks(owner_hash)})
     except (OSError, sqlite3.Error) as error:
         handler.send_json(503, {"error": f"Évaluations indisponibles : {error}"})
 
 
 def post_homework(handler, request_data, browser_state):
-    if not handler._browser_session_is_authenticated(browser_state):
+    if not browser_session_is_authenticated(browser_state):
         handler.send_json(401, {"error": "Connecte-toi pour modifier tes devoirs."})
         return
-    owner_hash = handler._homework_owner_hash(browser_state)
+    owner_hash = persistent_store.owner_hash(str(browser_state["numeroEtudiant"]))
     action = str(request_data.get("action", "")).lower()
     if action == "add":
         persistent_store.homework_add(
             owner_hash,
-            handler._homework_text(request_data.get("title"), "Titre", 140, required=True),
-            handler._homework_text(request_data.get("course"), "Matière", 140),
-            handler._homework_date(request_data.get("dueDate")),
-            handler._homework_text(request_data.get("notes"), "Détails", 2000),
+            homework_text(request_data.get("title"), "Titre", 140, required=True),
+            homework_text(request_data.get("course"), "Matière", 140),
+            homework_date(request_data.get("dueDate")),
+            homework_text(request_data.get("notes"), "Détails", 2000),
         )
     elif action in ("complete", "delete"):
         homework_id = request_data.get("id")
@@ -54,16 +60,16 @@ def post_homework(handler, request_data, browser_state):
             persistent_store.homework_delete(owner_hash, homework_id)
     else:
         raise ValueError("Action devoir inconnue.")
-    handler._send_homework(owner_hash)
+    handler.send_json(200, {"items": persistent_store.homework_list(owner_hash)})
 
 
 def post_course_marks(handler, request_data, browser_state):
-    if not handler._browser_session_is_authenticated(browser_state):
+    if not browser_session_is_authenticated(browser_state):
         handler.send_json(401, {"error": "Connecte-toi pour modifier tes évaluations."})
         return
-    course_key = handler._homework_text(request_data.get("courseKey"), "Cours", 300, required=True)
+    course_key = homework_text(request_data.get("courseKey"), "Cours", 300, required=True)
     if "isDs" not in request_data or not isinstance(request_data["isDs"], bool):
         raise ValueError("Marquage d'évaluation invalide.")
-    owner_hash = handler._homework_owner_hash(browser_state)
+    owner_hash = persistent_store.owner_hash(str(browser_state["numeroEtudiant"]))
     persistent_store.set_course_mark(owner_hash, course_key, request_data["isDs"])
-    handler._send_course_marks(owner_hash)
+    handler.send_json(200, {"items": persistent_store.course_marks(owner_hash)})

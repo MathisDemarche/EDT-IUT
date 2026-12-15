@@ -3,24 +3,15 @@
 import ipaddress
 import json
 import os
-import secrets
-import sqlite3
-import time
-from datetime import datetime
-from http.cookies import SimpleCookie
 from http.server import SimpleHTTPRequestHandler
 
 import requests
 
 if __package__:
     from .api_routes import POST_ROUTES, dispatch_get, dispatch_post
-    from .storage import persistent_store
 else:
     from api_routes import POST_ROUTES, dispatch_get, dispatch_post
-    from storage import persistent_store
 
-BROWSER_SESSION_TTL = 30 * 24 * 60 * 60
-BROWSER_SESSION_COOKIE = "__Host-satellys_session"
 MAX_REQUEST_BYTES = 1024 * 1024
 
 
@@ -55,102 +46,6 @@ class SatellysHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
-    def _browser_session_token(self):
-        cookie = SimpleCookie()
-        try:
-            cookie.load(self.headers.get("Cookie", ""))
-        except Exception:
-            return ""
-        item = cookie.get(BROWSER_SESSION_COOKIE)
-        return item.value if item else ""
-
-    def _get_browser_session(self):
-        token = self._browser_session_token()
-        if not token:
-            return {}
-        try:
-            state = persistent_store.load_session(token)
-        except (OSError, sqlite3.Error):
-            return {}
-        if not state:
-            self.pending_cookie = f"{BROWSER_SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
-            return {}
-        try:
-            persistent_store.save_session(token, state, int(time.time()) + BROWSER_SESSION_TTL)
-        except (OSError, sqlite3.Error):
-            return {}
-        self.pending_cookie = f"{BROWSER_SESSION_COOKIE}={token}; Path=/; Max-Age={BROWSER_SESSION_TTL}; Secure; HttpOnly; SameSite=Strict"
-        return state
-
-    def _save_browser_session(
-        self,
-        student_number=None,
-        password=None,
-        calypso_username=None,
-        calypso_password=None,
-        gpu_profile=None,
-    ):
-        existing = self._get_browser_session()
-        token = self._browser_session_token()
-        if not token or not existing:
-            token = secrets.token_urlsafe(32)
-        state = {
-            key: existing.get(key, "")
-            for key in ("numeroEtudiant", "password", "calypsoUsername", "calypsoPassword", "gpuProfile")
-        }
-        values = {
-            "numeroEtudiant": student_number,
-            "password": password,
-            "calypsoUsername": calypso_username,
-            "calypsoPassword": calypso_password,
-        }
-        for key, value in values.items():
-            if value is not None:
-                state[key] = value
-        if gpu_profile is not None:
-            state["gpuProfile"] = gpu_profile
-        persistent_store.save_session(token, state, int(time.time()) + BROWSER_SESSION_TTL)
-        self.pending_cookie = f"{BROWSER_SESSION_COOKIE}={token}; Path=/; Max-Age={BROWSER_SESSION_TTL}; Secure; HttpOnly; SameSite=Strict"
-
-    def _clear_browser_session(self):
-        token = self._browser_session_token()
-        try:
-            persistent_store.delete_session(token)
-        except (OSError, sqlite3.Error):
-            pass
-        self.pending_cookie = f"{BROWSER_SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
-
-    @staticmethod
-    def _browser_session_is_authenticated(state):
-        return bool(state.get("numeroEtudiant") and state.get("password"))
-
-    def _homework_owner_hash(self, state):
-        return persistent_store.owner_hash(str(state["numeroEtudiant"]))
-
-    @staticmethod
-    def _homework_text(value, name, maximum, required=False):
-        value = str(value or "").strip()
-        if required and not value:
-            raise ValueError(f"{name} obligatoire.")
-        if len(value) > maximum:
-            raise ValueError(f"{name} trop long.")
-        return value
-
-    @staticmethod
-    def _homework_date(value):
-        value = str(value or "").strip()
-        if not value:
-            return ""
-        try:
-            return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d")
-        except ValueError as error:
-            raise ValueError("Date d'échéance invalide.") from error
-
-    def _send_homework(self, owner_hash):
-        self.send_json(200, {"items": persistent_store.homework_list(owner_hash)})
-
-    def _send_course_marks(self, owner_hash):
-        self.send_json(200, {"items": persistent_store.course_marks(owner_hash)})
 
     def do_OPTIONS(self):
         origin = self.headers.get("Origin")

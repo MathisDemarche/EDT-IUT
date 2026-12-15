@@ -10,7 +10,9 @@ app/
   backend/http_handler.py          Transport HTTP, cookies et en-têtes
   backend/api_routes.py            Dispatch des routes HTTP
   backend/session_routes.py        État de connexion et déconnexion
+  backend/browser_sessions.py      Cookies et persistance de la connexion
   backend/planning_routes.py       Devoirs et marquages DS
+  backend/planning_validation.py   Validation des champs de devoirs et DS
   backend/student_data_routes.py   EDT, absences et notes
   backend/gpu_parsers.py           Analyse des absences et calendriers GPU
   backend/gpu_client.py            Connexion GPU, profil et récupération d'absences
