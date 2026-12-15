@@ -1047,9 +1047,19 @@ def build_notes_view(report):
                     "average": module_average,
                     "coefficient": summary.get("coef"),
                 }
-        raw_rank = item.get("rang") or item.get("rank") or (raw_average if isinstance(raw_average, dict) else {})
-        ue_rank = raw_rank.get("value", raw_rank.get("rang")) if isinstance(raw_rank, dict) else raw_rank
-        ue_rank_total = raw_rank.get("total") if isinstance(raw_rank, dict) else None
+        raw_rank = item.get("rang") or item.get("rank")
+        if isinstance(raw_rank, dict):
+            ue_rank = raw_rank.get("value", raw_rank.get("rang"))
+            ue_rank_total = raw_rank.get("total")
+        elif raw_rank not in (None, ""):
+            ue_rank = raw_rank
+            ue_rank_total = None
+        elif isinstance(raw_average, dict):
+            ue_rank = raw_average.get("rang")
+            ue_rank_total = raw_average.get("total")
+        else:
+            ue_rank = None
+            ue_rank_total = None
         raw_bonus = item.get("bonus") or item.get("bonus_malus") or 0
         raw_malus = item.get("malus") or 0
         if isinstance(raw_bonus, dict):
