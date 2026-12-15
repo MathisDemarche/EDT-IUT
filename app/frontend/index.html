@@ -833,6 +833,10 @@
                     this.mettreAJourJours();
                     this.appliquerTheme(this.themeMode, false);
                     this.appliquerCouleur(this.accentColor, false);
+                    // Render the last saved timetable immediately; network checks can finish later.
+                    this.restaurerHorsLigne();
+                    this.appReady = true;
+                    document.getElementById('launch-screen')?.remove();
                     let networkUnavailable = !navigator.onLine;
                     try {
                         this.verifierServeur();
@@ -842,7 +846,11 @@
                         sessionStorage.removeItem('calypso.credentials');
                         sessionStorage.removeItem('satellys.izly.session');
                         localStorage.removeItem('satellys.izly.session');
-                        const response = await fetch(this.apiUrl('/api/session'), { cache: 'no-store' });
+                        const sessionController = new AbortController();
+                        const sessionTimeout = setTimeout(() => sessionController.abort(), 5000);
+                        let response;
+                        try { response = await fetch(this.apiUrl('/api/session'), { cache: 'no-store', signal: sessionController.signal }); }
+                        finally { clearTimeout(sessionTimeout); }
                         if (!response.ok) throw new Error(`Session indisponible (HTTP ${response.status}).`);
                         {
                             const session = await response.json();
