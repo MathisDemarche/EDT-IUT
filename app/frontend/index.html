@@ -20,29 +20,32 @@
     <style>
         :root {
             color-scheme: dark;
-            --app-bg: #101216;
-            --app-surface: #1a1d22;
-            --app-surface-soft: #25292f;
-            --app-surface-inset: #14171b;
-            --app-border: #343a43;
-            --app-text: #f3f4f6;
-            --app-muted: #a4acb7;
+            --app-bg: #0b1118;
+            --app-surface: #131d28;
+            --app-surface-soft: #1c2937;
+            --app-surface-inset: #0e1721;
+            --app-border: #344456;
+            --app-text: #eef3f8;
+            --app-muted: #b6c3d1;
+            --app-subtle: #91a1b2;
             --app-shadow: 0 16px 36px rgba(0, 0, 0, .22);
             --satellys-accent: #14b8a6;
-            --satellys-accent-soft: #14b8a626;
+            --satellys-accent-text: #14b8a6;
+            --satellys-accent-soft: #14b8a620;
             --satellys-accent-dark: #0c7f75;
             --satellys-accent-contrast: #101216;
         }
         html.theme-light {
             color-scheme: light;
-            --app-bg: #f4f5f7;
+            --app-bg: #f2f5f9;
             --app-surface: #ffffff;
-            --app-surface-soft: #f8f9fa;
-            --app-surface-inset: #f0f2f4;
-            --app-border: #dfe3e8;
-            --app-text: #20252b;
-            --app-muted: #66717c;
-            --app-shadow: 0 12px 30px rgba(29, 38, 48, .08);
+            --app-surface-soft: #edf2f7;
+            --app-surface-inset: #e6edf4;
+            --app-border: #cbd6e2;
+            --app-text: #172a3d;
+            --app-muted: #40546a;
+            --app-subtle: #5b6d80;
+            --app-shadow: 0 8px 24px rgba(26, 43, 61, .08);
         }
         html, body { margin: 0; min-height: 100%; background-color: var(--app-bg) !important; color: var(--app-text); }
         body { overflow-x: hidden; background-image: radial-gradient(ellipse at 50% -12%, var(--satellys-accent-soft), transparent 58%), radial-gradient(ellipse at 100% 100%, var(--satellys-accent-soft), transparent 36%) !important; background-attachment: fixed; }
@@ -51,7 +54,7 @@
         details > summary { list-style: none; }
         ::-webkit-scrollbar { display: none; }
         button, input, select { -webkit-tap-highlight-color: transparent; }
-        input, select, textarea { max-width: 100%; }
+        input, select, textarea { box-sizing: border-box; min-width: 0; max-width: 100%; }
         input[type="color"] { width: 1.5rem !important; height: 1.5rem !important; min-width: 1.5rem; max-width: 1.5rem; }
         html.theme-light input[type="date"] { color-scheme: light !important; }
         html.theme-dark input[type="date"] { color-scheme: dark !important; }
@@ -59,12 +62,16 @@
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
         html [class~="bg-appcard"], html [class~="bg-[#111d32]"], html [class*="bg-slate-950/35"], html [class*="bg-slate-950/40"], html [class*="bg-slate-950/45"] { background-color: var(--app-surface) !important; }
         html [class~="bg-[#090e1a]"], html [class~="bg-[#070b14]"] { background-color: var(--app-bg) !important; }
-        html [class*="bg-slate-900"], html [class*="bg-slate-800"], html [class*="bg-slate-700"] { background-color: var(--app-surface-inset) !important; }
+        html [class*="bg-slate-900"] { background-color: var(--app-surface-inset) !important; }
+        html [class*="bg-slate-800"] { background-color: var(--app-surface-soft) !important; }
+        html [class*="bg-slate-700"] { background-color: var(--app-surface-soft) !important; }
         html [class*="border-slate-800"], html [class*="border-slate-700"] { border-color: var(--app-border) !important; }
-        html [class*="text-slate-200"], html [class*="text-slate-300"], html [class*="text-slate-400"], html [class*="text-slate-500"], html [class*="text-slate-600"] { color: var(--app-muted) !important; }
+        html [class*="text-slate-200"], html [class*="text-slate-300"] { color: var(--app-text) !important; }
+        html [class*="text-slate-400"] { color: var(--app-muted) !important; }
+        html [class*="text-slate-500"], html [class*="text-slate-600"] { color: var(--app-subtle) !important; }
         html [class*="text-white"] { color: var(--app-text) !important; }
         html header [class*="text-white"], html header [class*="text-cyan-100"] { color: #fff !important; }
-        html [class*="text-teal-"], html [class*="text-cyan-"], html [class*="text-indigo-"], html [class*="text-violet-"] { color: var(--satellys-accent) !important; }
+        html [class*="text-teal-"], html [class*="text-cyan-"], html [class*="text-indigo-"], html [class*="text-violet-"] { color: var(--satellys-accent-text) !important; }
         html [class*="border-teal-"], html [class*="border-cyan-"], html [class*="border-indigo-"], html [class*="border-violet-"] { border-color: color-mix(in srgb, var(--satellys-accent) 38%, var(--app-border)) !important; }
         html [class~="bg-teal-400"], html [class~="bg-teal-500"], html [class~="bg-teal-600"], html [class~="bg-indigo-500"], html [class~="bg-violet-500"], html [class~="bg-cyan-500"] { background-color: var(--satellys-accent) !important; color: var(--satellys-accent-contrast) !important; }
         html [class*="bg-teal-"][class*="/"], html [class*="bg-cyan-"][class*="/"], html [class*="bg-indigo-"][class*="/"], html [class*="bg-violet-"][class*="/"] { background-color: var(--satellys-accent-soft) !important; }
@@ -76,8 +83,35 @@
         html input::placeholder, html textarea::placeholder { color: var(--app-muted) !important; opacity: .7; }
         html :focus-visible { outline-color: var(--satellys-accent) !important; }
         html.theme-light [class*="shadow"] { box-shadow: var(--app-shadow) !important; }
-        html.theme-light [class*="bg-amber-400/10"], html.theme-light [class*="bg-amber-400/15"] { color: #805500 !important; }
-        html.theme-light [class*="bg-amber-400"] [class*="text-slate-950"] { color: #20252b !important; }
+        html.theme-light [class*="text-amber-"], html.theme-light [class*="text-yellow-"] { color: #805300 !important; }
+        html.theme-light [class*="text-red-"], html.theme-light [class*="text-rose-"] { color: #b42318 !important; }
+        html.theme-light [class*="text-emerald-"] { color: #087443 !important; }
+        html.theme-light [class*="bg-amber-400"] { background-color: #f5d875 !important; }
+        html.theme-light [class*="bg-amber-400"] [class*="text-slate-950"] { color: #263345 !important; }
+        html.theme-light .screen-courses [class*="from-violet-950"] { background-image: linear-gradient(135deg, #f3efff, #e9edf4 58%, #ffffff) !important; }
+        html.theme-light body { background-image: linear-gradient(180deg, #f8fafd 0%, #f0f4f8 100%) !important; }
+        .homework-dialog, .homework-dialog > *, .homework-dialog label { min-width: 0; }
+        .homework-dialog input:not([type="color"]), .homework-dialog select, .homework-dialog textarea { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+        .homework-dialog input[type="date"] { inline-size: 100%; min-inline-size: 0; padding-inline: .75rem; }
+        .homework-dialog input[type="date"]::-webkit-date-and-time-value { min-width: 0; text-align: left; }
+        @media (min-width: 960px) {
+            html:not([data-display-mode="mobile"]) body { padding-bottom: 1.5rem; }
+            html:not([data-display-mode="mobile"]) .app-shell { width: min(calc(100% - 3rem), 88rem); max-width: 88rem; padding-top: 5rem; }
+            html:not([data-display-mode="mobile"]) .app-shell > [x-show="isLoggedIn"] { width: 100%; min-width: 0; }
+            html:not([data-display-mode="mobile"]) .app-shell header { border-radius: 1.5rem; }
+            html:not([data-display-mode="mobile"]) .app-nav { top: 1rem; bottom: auto; width: min(88rem, calc(100vw - 3rem)); border-radius: 1.25rem; }
+            html:not([data-display-mode="mobile"]) main { overflow: visible; padding: 0; }
+            html:not([data-display-mode="mobile"]) .app-screen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 1rem; min-width: 0; }
+            html:not([data-display-mode="mobile"]) .app-screen > * { min-width: 0; }
+            html:not([data-display-mode="mobile"]) .screen-day > section:first-child,
+            html:not([data-display-mode="mobile"]) .screen-courses > section,
+            html:not([data-display-mode="mobile"]) .screen-courses > .week-title,
+            html:not([data-display-mode="mobile"]) .screen-courses > .week-days,
+            html:not([data-display-mode="mobile"]) .screen-notes > section { grid-column: 1 / -1; }
+            html:not([data-display-mode="mobile"]) .screen-courses > div.course-week-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+            html:not([data-display-mode="mobile"]) .screen-profile > :first-child { grid-column: 1 / -1; }
+            html:not([data-display-mode="mobile"]) .homework-dialog { width: min(34rem, 100%); }
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans pb-24">
@@ -88,7 +122,7 @@
         <span style="margin-top:8px;color:#94a3b8;font-size:13px">Chargement de votre espace…</span>
     </div>
 
-    <div x-data="app()" class="w-full max-w-2xl mx-auto flex flex-col flex-grow shadow-2xl relative min-h-screen bg-[#090e1a]">
+    <div x-data="app()" class="app-shell w-full max-w-2xl mx-auto flex flex-col flex-grow shadow-2xl relative min-h-screen bg-[#090e1a]">
         <div x-show="!appReady" x-cloak class="fixed inset-0 z-[100] flex min-h-screen flex-col items-center justify-center bg-[#070b14] px-8 text-center">
             <div class="mb-5 flex h-20 w-20 items-center justify-center rounded-[28px] bg-gradient-to-tr from-teal-400 to-cyan-500 text-3xl shadow-2xl shadow-teal-500/20">🎓</div>
             <h1 class="text-2xl font-extrabold text-white">Satellys Pro</h1>
@@ -173,7 +207,7 @@
             <main class="flex-grow p-4 flex flex-col gap-4 overflow-y-auto mb-20">
 
                 <!-- VUE MA JOURNÉE -->
-                <div x-show="activeTab === 'journee'" class="flex flex-col gap-4 py-1" x-cloak>
+                <div x-show="activeTab === 'journee'" class="app-screen screen-day flex flex-col gap-4 py-1" x-cloak>
                     <section class="rounded-3xl border border-slate-800 bg-appcard p-5 shadow-xl">
                         <div class="flex items-start justify-between gap-3">
                             <div>
@@ -234,7 +268,7 @@
                 </div>
                 
                 <!-- VUE COURS -->
-                <div x-show="activeTab === 'cours'" class="flex flex-col gap-3.5 w-full"
+                <div x-show="activeTab === 'cours'" class="app-screen screen-courses flex flex-col gap-3.5 w-full"
                     @touchstart="commencerGlissement($event)" @touchend="terminerGlissementJour($event)">
                     <section x-show="prochainesEvaluations().length" class="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-amber-400/15 to-appcard p-4 shadow-lg">
                         <div class="flex items-center justify-between gap-3">
@@ -256,12 +290,12 @@
                             </template>
                         </div>
                     </section>
-                    <div class="flex items-center justify-between rounded-xl px-1">
+                    <div class="week-title flex items-center justify-between rounded-xl px-1">
                         <button @click="changerSemaine(-1)" :disabled="loading" class="min-h-11 min-w-11 rounded-xl text-lg font-bold text-slate-300 disabled:opacity-40" aria-label="Semaine précédente">‹</button>
                         <p class="text-sm font-extrabold text-white" x-text="'Semaine ' + semaine + ' · ' + annee"></p>
                         <button @click="changerSemaine(1)" :disabled="loading" class="min-h-11 min-w-11 rounded-xl text-lg font-bold text-slate-300 disabled:opacity-40" aria-label="Semaine suivante">›</button>
                     </div>
-                    <div class="flex items-center justify-between gap-1 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/70 p-2"
+                    <div class="week-days flex items-center justify-between gap-1 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/70 p-2"
                         aria-label="Dates de la semaine. Balayez à gauche ou à droite pour changer de semaine."
                         @touchstart.stop="commencerGlissement($event)" @touchend.stop="terminerGlissement($event)">
                         <template x-for="(dateObj, jour) in joursMapping" :key="jour">
@@ -273,6 +307,7 @@
                             </button>
                         </template>
                     </div>
+                    <div class="course-week-grid flex flex-col gap-3.5">
                     <template x-for="c in edt[activeDay]" :key="c.code_brut">
                         <div @click="ouvrirAjoutDevoirDepuisCours(c)" @keydown.enter.prevent="ouvrirAjoutDevoirDepuisCours(c)" role="button" tabindex="0" title="Ajouter un devoir pour ce cours"
                              class="cursor-pointer rounded-2xl p-4 flex flex-col justify-between shadow-lg transition-transform hover:scale-[1.01] focus:outline-none focus:ring-2 focus:ring-teal-300 relative overflow-hidden"
@@ -310,10 +345,11 @@
                             <span>☕ Aucun cours ce jour-ci</span>
                         </div>
                     </template>
+                    </div>
                 </div>
 
                 <!-- VUE ABSENCES -->
-                <div x-show="activeTab === 'absences'" class="flex flex-col gap-4 py-4" x-cloak>
+                <div x-show="activeTab === 'absences'" class="app-screen screen-absences flex flex-col gap-4 py-4" x-cloak>
                     <div class="flex items-center justify-between px-1">
                         <div>
                             <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-teal-400">Suivi de présence</p>
@@ -424,7 +460,7 @@
                 </div>
 
                 <!-- VUE NOTES -->
-                <div x-show="activeTab === 'notes'" class="flex flex-col gap-4 py-2" x-cloak>
+                <div x-show="activeTab === 'notes'" class="app-screen screen-notes flex flex-col gap-4 py-2" x-cloak>
                     <div class="flex items-center justify-between gap-3 px-1">
                         <div><p class="text-[11px] font-bold uppercase tracking-[0.18em] text-teal-400">Calypso · relevé de notes</p><h2 class="mt-1 text-xl font-extrabold text-white">Mes notes</h2></div>
                         <button @click="chargerNotes(true)" :disabled="notesLoading" class="min-h-11 min-w-11 rounded-2xl border border-slate-700 bg-slate-800/70 px-3 py-2 text-xs font-bold text-slate-300 disabled:opacity-50" aria-label="Actualiser les notes">↻</button>
@@ -499,7 +535,7 @@
                 </div>
 
                 <!-- VUE DEVOIRS -->
-                <div x-show="activeTab === 'devoirs'" class="flex flex-col gap-4 py-2" x-cloak>
+                <div x-show="activeTab === 'devoirs'" class="app-screen screen-homework flex flex-col gap-4 py-2" x-cloak>
                     <div class="flex items-center justify-between px-1">
                         <div>
                             <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-teal-400">Organisation</p>
@@ -558,7 +594,7 @@
                 </div>
 
                 <!-- VUE PROFIL -->
-                <div x-show="activeTab === 'profil'" class="flex flex-col gap-4 py-2" x-cloak>
+                <div x-show="activeTab === 'profil'" class="app-screen screen-profile flex flex-col gap-4 py-2" x-cloak>
                     <div class="bg-appcard border border-slate-800 rounded-2xl p-5 flex items-center gap-4 shadow-xl">
                         <div class="w-14 h-14 overflow-hidden rounded-2xl bg-gradient-to-tr from-teal-400 to-indigo-600 flex items-center justify-center text-white font-extrabold text-xl shadow-md">
                             <img x-show="profilePhotoUrl" :src="profilePhotoUrl" alt="Photo de profil" class="h-full w-full object-cover">
@@ -581,8 +617,17 @@
                         <div class="mt-4">
                             <p class="text-[11px] font-bold text-slate-300">Thème</p>
                             <div class="mt-2 grid grid-cols-2 gap-2 rounded-2xl border border-slate-800 bg-slate-900/50 p-1">
-                                <button @click="appliquerTheme('dark')" :class="themeMode === 'dark' ? 'bg-slate-700 text-white shadow' : 'text-slate-400'" class="rounded-xl px-3 py-2 text-xs font-bold">🌙 Sombre</button>
-                                <button @click="appliquerTheme('light')" :class="themeMode === 'light' ? 'bg-white text-slate-950 shadow' : 'text-slate-400'" class="rounded-xl px-3 py-2 text-xs font-bold">☀️ Clair</button>
+                                <button @click="appliquerTheme('dark')" :class="themeMode === 'dark' ? 'bg-teal-400 text-slate-950 shadow' : 'text-slate-400'" class="rounded-xl px-3 py-2 text-xs font-bold">🌙 Sombre</button>
+                                <button @click="appliquerTheme('light')" :class="themeMode === 'light' ? 'bg-teal-400 text-slate-950 shadow' : 'text-slate-400'" class="rounded-xl px-3 py-2 text-xs font-bold">☀️ Clair</button>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <p class="text-[11px] font-bold text-slate-300">Mise en page</p>
+                            <p class="mt-1 text-[10px] leading-relaxed text-slate-500">Sur ordinateur, choisis une vue large ou garde le format téléphone.</p>
+                            <div class="mt-2 grid grid-cols-3 gap-1 rounded-2xl border border-slate-800 bg-slate-900/50 p-1">
+                                <button @click="appliquerAffichage('auto')" :class="displayMode === 'auto' ? 'bg-teal-400 text-slate-950 shadow' : 'text-slate-400'" class="rounded-xl px-2 py-2 text-[10px] font-bold">Auto</button>
+                                <button @click="appliquerAffichage('mobile')" :class="displayMode === 'mobile' ? 'bg-teal-400 text-slate-950 shadow' : 'text-slate-400'" class="rounded-xl px-2 py-2 text-[10px] font-bold">Téléphone</button>
+                                <button @click="appliquerAffichage('desktop')" :class="displayMode === 'desktop' ? 'bg-teal-400 text-slate-950 shadow' : 'text-slate-400'" class="rounded-xl px-2 py-2 text-[10px] font-bold">Ordinateur</button>
                             </div>
                         </div>
                         <div class="mt-4">
@@ -625,7 +670,7 @@
 
             <!-- AJOUT D'UN DEVOIR -->
             <div x-show="devoirModalOpen" x-cloak class="fixed inset-0 z-[60] flex items-end overflow-y-auto bg-slate-950/75 p-3 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:justify-center" @click.self="fermerAjoutDevoir()" @keydown.escape.window="fermerAjoutDevoir()">
-                <form @submit.prevent="enregistrerDevoir()" class="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-slate-700 bg-[#111d32] p-5 shadow-2xl">
+                <form @submit.prevent="enregistrerDevoir()" class="homework-dialog my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-slate-700 bg-[#111d32] p-5 shadow-2xl">
                     <div class="flex items-start justify-between gap-4">
                         <div>
                             <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-teal-400">Organisation</p>
@@ -670,7 +715,7 @@
             </div>
 
             <!-- BARRE DE NAVIGATION FLOTTANTE (DOCK IOS) -->
-            <nav class="fixed bottom-[max(.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[min(96%,34rem)] bg-[#131f38]/95 backdrop-blur-xl border border-slate-700/60 rounded-full px-2 py-2.5 shadow-2xl flex items-center z-50" aria-label="Navigation principale">
+            <nav class="app-nav fixed bottom-[max(.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[min(96%,34rem)] bg-[#131f38]/95 backdrop-blur-xl border border-slate-700/60 rounded-full px-2 py-2.5 shadow-2xl flex items-center z-50" aria-label="Navigation principale">
                 <button @click="activeTab = 'cours'" :class="activeTab === 'cours' ? 'text-teal-400 scale-105' : 'text-slate-400'" class="min-w-0 flex-1 flex flex-col items-center transition gap-0.5">
                     <span class="text-lg">📅</span>
                     <span class="text-[10px] font-bold">Cours</span>
@@ -802,6 +847,7 @@
                 offlineMode: false,
                 edtChanges: (() => { try { const value = JSON.parse(localStorage.getItem('satellys.edt.changes') || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } })(),
                 themeMode: localStorage.getItem('satellys.theme') || 'dark',
+                displayMode: localStorage.getItem('satellys.display.mode') || 'auto',
                 accentColor: localStorage.getItem('satellys.accent') || 'cyan',
                 customAccentColor: localStorage.getItem('satellys.accentCustom') || '#14b8a6',
                 offlineSavedAt: '',
@@ -847,6 +893,7 @@
                     this.mettreAJourJours();
                     this.appliquerTheme(this.themeMode, false);
                     this.appliquerCouleur(this.accentColor, false);
+                    this.appliquerAffichage(this.displayMode, false);
                     // Hydrate the saved timetable without activating offline mode. The server
                     // session below decides whether the cached profile can be shown.
                     this.restaurerHorsLigne(false);
@@ -975,7 +1022,17 @@
                     document.documentElement.classList.toggle('theme-dark', this.themeMode === 'dark');
                     document.documentElement.style.colorScheme = this.themeMode;
                     document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', this.themeMode);
+                    const selectedAccent = this.accentColor === 'custom'
+                        ? this.customAccentColor
+                        : (this.couleursAccent.find(item => item.id === this.accentColor) || this.couleursAccent[0]).value;
+                    this.appliquerTeinte(selectedAccent);
                     if (persist) localStorage.setItem('satellys.theme', this.themeMode);
+                },
+
+                appliquerAffichage(mode, persist = true) {
+                    this.displayMode = ['auto', 'mobile', 'desktop'].includes(mode) ? mode : 'auto';
+                    document.documentElement.dataset.displayMode = this.displayMode;
+                    if (persist) localStorage.setItem('satellys.display.mode', this.displayMode);
                 },
 
                 appliquerCouleur(colorId, persist = true) {
@@ -1006,16 +1063,31 @@
                     return `#${channels.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
                 },
 
+                contrasteHex(firstHex, secondHex) {
+                    const luminance = hex => {
+                        const channels = String(hex).slice(1).match(/.{2}/g).map(channel => parseInt(channel, 16) / 255);
+                        const linear = channels.map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+                        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+                    };
+                    const first = luminance(firstHex);
+                    const second = luminance(secondHex);
+                    return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+                },
+
                 appliquerTeinte(value) {
                     const root = document.documentElement;
-                    const channels = String(value).slice(1).match(/.{2}/g).map(channel => parseInt(channel, 16) / 255);
-                    const linear = channels.map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
-                    const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+                    const textBackground = this.themeMode === 'light' ? '#ffffff' : '#131d28';
+                    const textTarget = this.themeMode === 'light' ? '#172a3d' : '#ffffff';
+                    let accentText = value;
+                    for (let attempt = 0; attempt < 24 && this.contrasteHex(accentText, textBackground) < 4.5; attempt++) {
+                        accentText = this.melangerCouleurs(accentText, textTarget, 0.1);
+                    }
                     const base = this.melangerCouleurs(value, '#101216', 0.48);
                     root.style.setProperty('--satellys-accent', value);
-                    root.style.setProperty('--satellys-accent-soft', `${value}24`);
+                    root.style.setProperty('--satellys-accent-text', accentText);
+                    root.style.setProperty('--satellys-accent-soft', `${value}20`);
                     root.style.setProperty('--satellys-accent-dark', base);
-                    root.style.setProperty('--satellys-accent-contrast', luminance > 0.48 ? '#16181b' : '#ffffff');
+                    root.style.setProperty('--satellys-accent-contrast', this.contrasteHex(value, '#ffffff') >= 4.5 ? '#ffffff' : '#101216');
                     root.style.setProperty('--satellys-header-gradient', `linear-gradient(135deg, ${this.melangerCouleurs(value, '#101216', 0.34)}, ${base}, ${this.melangerCouleurs(value, '#101216', 0.58)})`);
                     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', base);
                     const launch = document.getElementById('launch-screen');
