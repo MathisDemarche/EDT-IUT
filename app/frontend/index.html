@@ -88,7 +88,11 @@
         html.theme-light [class*="text-emerald-"] { color: #087443 !important; }
         html.theme-light [class*="bg-amber-400"] { background-color: #f5d875 !important; }
         html.theme-light [class*="bg-amber-400"] [class*="text-slate-950"] { color: #263345 !important; }
+        html.theme-light [class*="from-amber-"][class*="to-appcard"] { background-image: linear-gradient(135deg, #fff7df, #ffffff 78%) !important; }
+        html.theme-light [class*="from-red-"][class*="to-appcard"] { background-image: linear-gradient(135deg, #fff0ef, #ffffff 78%) !important; }
+        html.theme-light [class*="from-indigo-"][class*="to-appcard"] { background-image: linear-gradient(135deg, #f1f0ff, #ffffff 78%) !important; }
         html.theme-light .screen-courses [class*="from-violet-950"] { background-image: linear-gradient(135deg, #f3efff, #e9edf4 58%, #ffffff) !important; }
+        html.theme-light .logout-button { color: #1b2a3a !important; background: #ffffff !important; border-color: #cbd6e2 !important; text-shadow: none; }
         html.theme-light body { background-image: linear-gradient(180deg, #f8fafd 0%, #f0f4f8 100%) !important; }
         .homework-dialog, .homework-dialog > *, .homework-dialog label { min-width: 0; }
         .homework-dialog input:not([type="color"]), .homework-dialog select, .homework-dialog textarea { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
@@ -96,10 +100,11 @@
         .homework-dialog input[type="date"]::-webkit-date-and-time-value { min-width: 0; text-align: left; }
         @media (min-width: 960px) {
             html:not([data-display-mode="mobile"]) body { padding-bottom: 1.5rem; }
-            html:not([data-display-mode="mobile"]) .app-shell { width: min(calc(100% - 3rem), 88rem); max-width: 88rem; padding-top: 5rem; }
+            html:not([data-display-mode="mobile"]) .app-shell { width: min(calc(100% - 8rem), 94rem); max-width: 94rem; margin-left: max(6.5rem, calc((100vw - 94rem + 6.5rem) / 2)); margin-right: auto; padding-top: 1.5rem; }
             html:not([data-display-mode="mobile"]) .app-shell > [x-show="isLoggedIn"] { width: 100%; min-width: 0; }
-            html:not([data-display-mode="mobile"]) .app-shell header { border-radius: 1.5rem; }
-            html:not([data-display-mode="mobile"]) .app-nav { top: 1rem; bottom: auto; width: min(88rem, calc(100vw - 3rem)); border-radius: 1.25rem; }
+            html:not([data-display-mode="mobile"]) .app-shell header { border-radius: 1.5rem; padding-top: 1.5rem; }
+            html:not([data-display-mode="mobile"]) .app-nav { top: 50%; bottom: auto; left: max(1rem, calc((100vw - 94rem - 6.5rem) / 2 + 1rem)); width: 4.75rem; height: min(78vh, 34rem); transform: translateY(-50%); flex-direction: column; justify-content: space-around; border-radius: 1.5rem; padding: .75rem .4rem; }
+            html:not([data-display-mode="mobile"]) .app-nav button { width: 100%; min-height: 3.5rem; flex: 0 0 auto; border-radius: 1rem; }
             html:not([data-display-mode="mobile"]) main { overflow: visible; padding: 0; }
             html:not([data-display-mode="mobile"]) .app-screen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 1rem; min-width: 0; }
             html:not([data-display-mode="mobile"]) .app-screen > * { min-width: 0; }
@@ -107,9 +112,11 @@
             html:not([data-display-mode="mobile"]) .screen-courses > section,
             html:not([data-display-mode="mobile"]) .screen-courses > .week-title,
             html:not([data-display-mode="mobile"]) .screen-courses > .week-days,
-            html:not([data-display-mode="mobile"]) .screen-notes > section { grid-column: 1 / -1; }
-            html:not([data-display-mode="mobile"]) .screen-courses > div.course-week-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+            html:not([data-display-mode="mobile"]) .screen-notes > section,
+            html:not([data-display-mode="mobile"]) .screen-absences > :first-child,
+            html:not([data-display-mode="mobile"]) .screen-homework > :first-child,
             html:not([data-display-mode="mobile"]) .screen-profile > :first-child { grid-column: 1 / -1; }
+            html:not([data-display-mode="mobile"]) .screen-courses > div.course-week-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
             html:not([data-display-mode="mobile"]) .homework-dialog { width: min(34rem, 100%); }
         }
     </style>
@@ -192,7 +199,7 @@
                         <h1 class="break-words text-lg font-extrabold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)] sm:text-2xl" x-text="profileName ? 'Salut, ' + profileName + ' !' : 'Bienvenue !'"></h1>
                         <div x-show="offlineMode" class="mt-2 flex flex-wrap items-center gap-2"><span class="text-[10px] font-bold text-amber-100">Mode hors ligne · données enregistrées</span><button @click="quitterModeHorsLigne()" class="rounded-lg border border-white/30 bg-slate-950/25 px-2 py-1 text-[10px] font-bold text-white">Se reconnecter</button></div>
                     </div>
-                    <button @click="deconnecter()" class="shrink-0 rounded-2xl border border-white/25 bg-slate-950/20 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-slate-950/35" title="Déconnexion">
+                    <button @click="deconnecter()" class="logout-button shrink-0 rounded-2xl border border-white/25 bg-slate-950/20 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-slate-950/35" title="Déconnexion">
                         Déconnexion
                     </button>
                 </div>
