@@ -8,6 +8,7 @@ Application web mobile pour l'emploi du temps, les absences et les notes de l'IU
 app/
   backend/proxy.py                 Serveur HTTP, routes et assemblage des services
   backend/gpu_parsers.py           Analyse des absences et calendriers GPU
+  backend/gpu_client.py            Connexion GPU, profil et récupération d'absences
   backend/schedule_service.py      Récupération et cache court de l'EDT GPU
   backend/calypso_client.py        Connexion Calypso et appels de données
   backend/grades.py                Normalisation des notes et moyennes

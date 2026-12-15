@@ -2,11 +2,11 @@
 
 ## Current shape
 
-Satellys is a small Python web server with a PWA frontend. The backend currently
-concentrates HTTP routes, persistent storage, GPU and Calypso integrations, and
-data parsing in `app/backend/proxy.py`. The frontend concentrates markup,
-Alpine state, view behavior, theme rules, and responsive layout in
-`app/frontend/index.html`.
+Satellys is a small Python web server with a PWA frontend. The HTTP routes and
+persistent storage remain in `app/backend/proxy.py`; GPU and Calypso access and
+data parsing are being moved into focused backend modules. The frontend keeps
+markup and Alpine bindings in `app/frontend/index.html`, with styling and
+behavior in separate assets.
 
 The first change separates the frontend assets while keeping the existing
 routes, DOM, API payloads, and deployment entry point intact:
@@ -18,11 +18,12 @@ routes, DOM, API payloads, and deployment entry point intact:
 - `app/frontend/sw.js`: offline shell and static asset cache.
 
 The backend is being split incrementally: GPU absence and iCalendar parsing
-live in `app/backend/gpu_parsers.py`; Calypso authentication and HTTP calls live
-in `app/backend/calypso_client.py`; grade normalization and report shaping live
-in `app/backend/grades.py`; and GPU calendar retrieval with its short-lived
-cache lives in `app/backend/schedule_service.py`. The HTTP handler keeps the
-existing API responses while these boundaries are introduced.
+live in `app/backend/gpu_parsers.py`; GPU login, profile and absence retrieval
+live in `app/backend/gpu_client.py`; calendar retrieval and its short-lived
+cache live in `app/backend/schedule_service.py`; and Calypso calls and grade
+normalization live in `app/backend/calypso_client.py` and
+`app/backend/grades.py`. The HTTP handler keeps the existing API responses
+while these boundaries are introduced.
 
 ## Target shape
 
@@ -62,9 +63,9 @@ app/
 3. **Split backend parsing and Calypso.** Done: absence/iCalendar parsing,
    note normalization, and Calypso calls are extracted while API responses stay
    stable.
-4. **Separate GPU integration and storage.** In progress: calendar fetching and
-   caching are extracted. Next, move GPU login/profile and absence retrieval
-   behind the same integration boundary, then separate persistence.
+4. **Separate GPU integration and storage.** GPU calendar fetching/cache and
+   login/profile/absence retrieval are extracted. In progress: separate
+   persistence from HTTP routing while keeping encrypted state behavior stable.
 5. **Update deployment and remove compatibility code.** Change the service
    entry point only after local startup and the deployment health check use the
    new modules successfully.
