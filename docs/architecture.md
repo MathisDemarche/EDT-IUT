@@ -29,7 +29,10 @@ session, homework/DS, and student-data routes live in
 `app/backend/session_routes.py`, `app/backend/planning_routes.py`, and
 `app/backend/student_data_routes.py`. Cookie/session lifecycle is isolated in
 `app/backend/browser_sessions.py`; homework field checks live in
-`app/backend/planning_validation.py`. The existing API responses are preserved.
+`app/backend/planning_validation.py`. Shared URLs, timeouts, limits and storage
+paths live in `app/backend/config.py`; API caches and their lock live in
+`app/backend/runtime_state.py`. Integration-specific caches remain with their
+own clients. The existing API responses are preserved.
 
 ## Target shape
 
@@ -72,9 +75,12 @@ app/
 4. **Separate GPU integration and storage.** Done: GPU calendar fetching/cache,
    login/profile/absence retrieval, and encrypted persistence are extracted.
 5. **Update deployment and remove compatibility code.** The systemd entry point
-   remains `app/backend/proxy.py`; it now only starts the HTTP server and expiry
-   worker. Route handling is split by domain; remove compatibility imports
-   after the module layout settles.
+   remains `app/backend/proxy.py`; it starts the HTTP server and expiry worker.
+   Direct-script and package imports remain supported for local and deployed
+   startup.
+6. **Centralize configuration and process state.** Done: shared service URLs,
+   retention windows, limits, and environment-derived paths live in
+   `config.py`; shared API caches live in `runtime_state.py`.
 
 Each step should be a separate reviewable change. Keep the existing single
 server deployment until measurements or operational needs justify distributing

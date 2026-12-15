@@ -7,12 +7,11 @@ import requests
 from bs4 import BeautifulSoup
 
 if __package__:
+    from .config import CALYPSO_URL
     from .grades import build_notes_view
 else:
+    from config import CALYPSO_URL
     from grades import build_notes_view
-
-CALYPSO_URL = "https://iut-notes.calypso.univ-lr.fr"
-
 
 def get_notes(username, password, selected_semester_id=""):
     if not username or not password:

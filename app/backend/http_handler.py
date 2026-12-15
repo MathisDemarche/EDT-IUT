@@ -9,11 +9,10 @@ import requests
 
 if __package__:
     from .api_routes import POST_ROUTES, dispatch_get, dispatch_post
+    from .config import MAX_API_REQUEST_BYTES
 else:
     from api_routes import POST_ROUTES, dispatch_get, dispatch_post
-
-MAX_REQUEST_BYTES = 1024 * 1024
-
+    from config import MAX_API_REQUEST_BYTES
 
 class SatellysHandler(SimpleHTTPRequestHandler):
     def setup(self):
@@ -105,7 +104,7 @@ class SatellysHandler(SimpleHTTPRequestHandler):
 
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if length < 0 or length > MAX_REQUEST_BYTES:
+            if length < 0 or length > MAX_API_REQUEST_BYTES:
                 self.send_json(413, {"error": "Requête trop volumineuse."})
                 return
             request_data = json.loads(self.rfile.read(length))

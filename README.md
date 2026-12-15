@@ -7,6 +7,8 @@ Application web mobile pour l'emploi du temps, les absences et les notes de l'IU
 ```text
 app/
   backend/proxy.py                 Point de démarrage du serveur
+  backend/config.py                URLs de services et réglages partagés
+  backend/runtime_state.py         Caches partagés entre routes API
   backend/http_handler.py          Transport HTTP, cookies et en-têtes
   backend/api_routes.py            Dispatch des routes HTTP
   backend/session_routes.py        État de connexion et déconnexion

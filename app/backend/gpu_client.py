@@ -9,15 +9,24 @@ import requests
 from bs4 import BeautifulSoup
 
 if __package__:
+    from .config import (
+        GPU_ABSENCES_URL,
+        GPU_EDT_URL,
+        GPU_LOGIN_URL,
+        GPU_SESSION_TTL,
+        MAX_GPU_SESSIONS,
+    )
     from .gpu_parsers import parse_absences
 else:
+    from config import (
+        GPU_ABSENCES_URL,
+        GPU_EDT_URL,
+        GPU_LOGIN_URL,
+        GPU_SESSION_TTL,
+        MAX_GPU_SESSIONS,
+    )
     from gpu_parsers import parse_absences
 
-BASE_URL = "https://www.gpu-lr.fr/"
-POST_URL = BASE_URL + "sat/index.php?page_param=accueilsatellys.php"
-EDT_URL = BASE_URL + "gpu/index.php"
-SESSION_TTL = 600
-MAX_GPU_SESSIONS = 64
 session_cache = {}
 session_cache_lock = threading.Lock()
 
@@ -26,11 +35,11 @@ def get_session(student_number, password):
     cache_key = (student_number, hashlib.sha256(password.encode("utf-8")).digest())
     now = time.monotonic()
     with session_cache_lock:
-        expired = [key for key, value in session_cache.items() if now - value[0] >= SESSION_TTL]
+        expired = [key for key, value in session_cache.items() if now - value[0] >= GPU_SESSION_TTL]
         for key in expired:
             session_cache.pop(key)[1].close()
         cached = session_cache.get(cache_key)
-        if cached and now - cached[0] < SESSION_TTL:
+        if cached and now - cached[0] < GPU_SESSION_TTL:
             return cached[1], cached[2], cached[3]
 
     session = requests.Session()
@@ -39,7 +48,7 @@ def get_session(student_number, password):
         "acct_pass": password,
         "modeconnect": "connect",
     }
-    login_response = session.post(POST_URL, data=payload, timeout=(5, 15))
+    login_response = session.post(GPU_LOGIN_URL, data=payload, timeout=(5, 15))
     login_response.raise_for_status()
     login_soup = BeautifulSoup(login_response.text, "html.parser")
     login_form = login_soup.find("input", {"name": "acct_pass"})
@@ -47,7 +56,7 @@ def get_session(student_number, password):
         raise RuntimeError("Identifiant ou mot de passe Satellys invalide.")
 
     page_response = session.get(
-        EDT_URL,
+        GPU_EDT_URL,
         params={"page_param": "fpetudiant.php"},
         timeout=(5, 15),
     )
@@ -153,7 +162,7 @@ def get_absences(student_number, password):
     session, session_lock, _ = get_session(student_number, password)
     with session_lock:
         page = session.get(
-            EDT_URL,
+            GPU_EDT_URL,
             params={"page_param": "fpetudiant.php"},
             timeout=(5, 10),
         )
@@ -169,7 +178,7 @@ def get_absences(student_number, password):
         }
         payload.update(onglet_actif="2", mode="select", etudiant=student_number)
         absence_page = session.post(
-            f"{BASE_URL}gpu/index.php?page_param=fpetudiant.php",
+            GPU_ABSENCES_URL,
             data=payload,
             timeout=(5, 10),
         )

@@ -5,24 +5,18 @@ import hmac
 import json
 import os
 import sqlite3
-import tempfile
 import threading
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from cryptography.fernet import Fernet, InvalidToken
 
-MAX_BROWSER_SESSIONS = 2048
-PARIS_TIME = ZoneInfo("Europe/Paris")
-
-
-def default_state_directory():
-    if os.name == "nt":
-        return os.path.join(tempfile.gettempdir(), "satellys")
-    return "/var/lib/satellys"
+if __package__:
+    from .config import MAX_BROWSER_SESSIONS, PARIS_TIME, get_state_directory
+else:
+    from config import MAX_BROWSER_SESSIONS, PARIS_TIME, get_state_directory
 
 
 class PersistentStore:
@@ -266,7 +260,7 @@ class PersistentStore:
                 )
 
 
-persistent_store = PersistentStore(os.environ.get("SATELLYS_STATE_DIR", default_state_directory()))
+persistent_store = PersistentStore(get_state_directory())
 
 
 def homework_expiry_worker(store):

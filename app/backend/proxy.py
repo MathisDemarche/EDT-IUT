@@ -5,9 +5,11 @@ import threading
 from http.server import ThreadingHTTPServer
 
 if __package__:
+    from .config import get_server_host, get_server_port
     from .http_handler import SatellysHandler
     from .storage import homework_expiry_worker, persistent_store
 else:
+    from config import get_server_host, get_server_port
     from http_handler import SatellysHandler
     from storage import homework_expiry_worker, persistent_store
 
@@ -15,8 +17,8 @@ else:
 def main():
     project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     os.chdir(project_root)
-    host = os.environ.get("SATELLYS_HOST", "0.0.0.0")
-    port = int(os.environ.get("SATELLYS_PORT", "8000"))
+    host = get_server_host()
+    port = get_server_port()
     persistent_store.purge_expired_homework()
     threading.Thread(target=homework_expiry_worker, args=(persistent_store,), daemon=True).start()
     server = ThreadingHTTPServer((host, port), SatellysHandler)

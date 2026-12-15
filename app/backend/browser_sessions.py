@@ -6,13 +6,11 @@ import time
 from http.cookies import SimpleCookie
 
 if __package__:
+    from .config import BROWSER_SESSION_COOKIE, BROWSER_SESSION_TTL
     from .storage import persistent_store
 else:
+    from config import BROWSER_SESSION_COOKIE, BROWSER_SESSION_TTL
     from storage import persistent_store
-
-BROWSER_SESSION_TTL = 30 * 24 * 60 * 60
-BROWSER_SESSION_COOKIE = "__Host-satellys_session"
-
 
 def browser_session_token(handler):
     cookie = SimpleCookie()
