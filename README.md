@@ -10,6 +10,7 @@ app/
   backend/gpu_parsers.py           Analyse des absences et calendriers GPU
   backend/gpu_client.py            Connexion GPU, profil et récupération d'absences
   backend/schedule_service.py      Récupération et cache court de l'EDT GPU
+  backend/storage.py               Sessions chiffrées, devoirs et marquages DS
   backend/calypso_client.py        Connexion Calypso et appels de données
   backend/grades.py                Normalisation des notes et moyennes
   frontend/index.html              Structure HTML et liaisons Alpine.js
