@@ -71,7 +71,18 @@ python .\app\backend\proxy.py
 3. Utiliser **Partager → Sur l'écran d'accueil**.
 4. L'application démarre ensuite en mode standalone.
 
-Les appels API ne sont pas mis en cache par le service worker : les données personnelles restent récupérées en ligne.
+Le shell PWA, ses styles et Alpine.js sont servis depuis le dépôt et mis en cache par le service worker. Après une première ouverture en ligne, l’emploi du temps, les devoirs et les évaluations confirmées sont conservés localement pour consultation hors ligne. Les identifiants ne sont pas enregistrés dans cette copie. L’édition et la synchronisation nécessitent le serveur ; les rappels locaux et la comparaison de changements d’EDT s’exécutent lorsque l’application est ouverte.
+
+Les devoirs sont classés par matière, puis supprimés après la fin de leur date d’échéance. Le serveur les purge à minuit (heure de Paris) ; l’application actualise aussi la liste quand elle est ouverte.
+
+Pour reconstruire les fichiers statiques après une modification de l’interface :
+
+```bash
+npm install
+npm run build:frontend
+```
+
+Le CSS compilé et le fichier Alpine.js local sont versionnés avec l’application ; Node.js n’est pas requis sur le serveur Azure.
 
 ## Hébergement Azure et restauration GitHub
 

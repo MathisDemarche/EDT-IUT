@@ -12,10 +12,11 @@ import threading
 import time
 import tempfile
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from urllib.parse import quote
 
 import requests
@@ -41,6 +42,7 @@ SESSION_TTL = 600
 BROWSER_SESSION_TTL = 30 * 24 * 60 * 60
 BROWSER_SESSION_COOKIE = "__Host-satellys_session"
 MAX_BROWSER_SESSIONS = 2048
+PARIS_TIME = ZoneInfo("Europe/Paris")
 SCHEDULE_TTL = 300
 ABSENCE_TTL = 300
 NOTES_TTL = 300
@@ -232,6 +234,7 @@ class PersistentStore:
             connection.execute("DELETE FROM browser_sessions WHERE token_hash = ?", (self._token_hash(token),))
 
     def homework_list(self, owner_hash):
+        self.purge_expired_homework()
         with self.lock, self._connection() as connection:
             rows = connection.execute(
                 """
@@ -257,6 +260,7 @@ class PersistentStore:
         ]
 
     def homework_add(self, owner_hash, title, course, due_date, notes):
+        self.purge_expired_homework()
         with self.lock, self._connection() as connection:
             connection.execute(
                 """
@@ -276,6 +280,15 @@ class PersistentStore:
     def homework_delete(self, owner_hash, homework_id):
         with self.lock, self._connection() as connection:
             connection.execute("DELETE FROM homework WHERE id = ? AND owner_hash = ?", (homework_id, owner_hash))
+
+    def purge_expired_homework(self, today=None):
+        today = today or datetime.now(PARIS_TIME).date().isoformat()
+        with self.lock, self._connection() as connection:
+            cursor = connection.execute(
+                "DELETE FROM homework WHERE due_date <> '' AND due_date < ?",
+                (today,),
+            )
+            return cursor.rowcount
 
     def course_marks(self, owner_hash):
         with self.lock, self._connection() as connection:
@@ -705,11 +718,11 @@ class SatellysHandler(SimpleHTTPRequestHandler):
             session, session_lock, gpu_profile = get_session(student_number, password)
             self._save_browser_session(student_number, password, gpu_profile=gpu_profile)
             password_fingerprint = hashlib.sha256(password.encode("utf-8")).digest()
-            schedule_key = (student_number, password_fingerprint, week)
+            schedule_key = (student_number, password_fingerprint, year, week)
             now = time.monotonic()
             with session_cache_lock:
                 cached_schedule = schedule_cache.get(schedule_key)
-                if cached_schedule and now - cached_schedule[0] < SCHEDULE_TTL:
+                if cached_schedule and now - cached_schedule[0] < SCHEDULE_TTL and not force_refresh:
                     self.send_json(200, {"events": cached_schedule[1], "profile": gpu_profile})
                     return
 
@@ -880,6 +893,22 @@ def cache_put(cache, key, value, ttl, max_entries=128):
         if key not in cache and len(cache) >= max_entries:
             cache.pop(next(iter(cache)))
         cache[key] = (now, value)
+
+
+def homework_expiry_worker(store):
+    """Remove dated homework at midnight Europe/Paris, with request-time fallback."""
+    while True:
+        now = datetime.now(PARIS_TIME)
+        next_day = now.date() + timedelta(days=1)
+        midnight = datetime.combine(next_day, datetime.min.time(), tzinfo=PARIS_TIME)
+        delay = max(1, (midnight - now).total_seconds() + 1)
+        time.sleep(delay)
+        try:
+            store.purge_expired_homework()
+        except (OSError, sqlite3.Error):
+            # The next API read also purges expired rows, so a transient DB
+            # issue does not prevent them from being removed later.
+            continue
 
 
 def get_absences(student_number, password):
@@ -1286,6 +1315,8 @@ if __name__ == "__main__":
     os.chdir(project_root)
     host = os.environ.get("SATELLYS_HOST", "0.0.0.0")
     port = int(os.environ.get("SATELLYS_PORT", "8000"))
+    persistent_store.purge_expired_homework()
+    threading.Thread(target=homework_expiry_worker, args=(persistent_store,), daemon=True).start()
     server = ThreadingHTTPServer((host, port), SatellysHandler)
     print(
         "Satellys disponible sur "

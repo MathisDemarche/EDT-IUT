@@ -10,6 +10,15 @@
   "orientation": "portrait-primary",
   "background_color": "#070b14",
   "theme_color": "#09b8c8",
+  "shortcuts": [
+    {
+      "name": "Ajouter un devoir",
+      "short_name": "Ajouter un devoir",
+      "description": "Ouvrir directement l’ajout d’un devoir.",
+      "url": "./index.html?action=add-devoir",
+      "icons": [{ "src": "icons/icon-192.svg", "sizes": "192x192" }]
+    }
+  ],
   "icons": [
     {
       "src": "icons/icon-192.svg",
