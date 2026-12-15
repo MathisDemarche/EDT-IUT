@@ -215,7 +215,7 @@
                         <template x-for="cours in coursDuJour()" :key="cours.code_brut">
                             <button @click="ouvrirAjoutDevoirDepuisCours(cours)" class="flex w-full items-center gap-3 border-t border-slate-800/80 py-3 text-left">
                                 <span class="w-20 shrink-0 rounded-xl bg-slate-900 px-2 py-2 text-center text-[10px] font-extrabold text-teal-200" x-text="cours.heure"></span>
-                                <span class="min-w-0 flex-1"><span class="block truncate text-xs font-extrabold text-white" x-text="cours.matiere"></span><span class="mt-1 block truncate text-[10px] text-slate-400" x-text="cours.salle"></span></span>
+                                <span class="min-w-0 flex-1"><span class="block truncate text-xs font-extrabold text-white" x-text="cours.matiere"></span><span class="mt-1 block truncate text-[10px] text-slate-400" x-text="cours.type === 'Autonomie' || !cours.prof ? cours.salle : cours.salle + ' · ' + cours.prof"></span></span>
                                 <span x-show="estEvaluationCours(cours)" class="rounded-full bg-amber-400 px-2 py-1 text-[8px] font-black text-slate-950" x-text="libelleEvaluationCours(cours)"></span>
                             </button>
                         </template>
@@ -299,7 +299,7 @@
                             <div class="text-base font-bold leading-snug my-1" x-text="c.matiere"></div>
 
                             <div class="flex justify-between items-center mt-3 pt-3 border-t border-white/10 text-xs">
-                                <div class="flex min-w-0 items-center gap-1.5 font-medium opacity-90"><span>📍</span><span class="break-words" x-text="c.salle"></span></div>
+                                <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 font-medium opacity-90"><span>📍</span><span class="break-words" x-text="c.salle"></span><span x-show="c.type !== 'Autonomie' && c.prof" class="break-words" x-text="'· ' + c.prof"></span></div>
                             </div>
                             <p class="mt-3 text-[10px] font-semibold opacity-60">Touchez le cours pour ajouter un devoir</p>
                             <p x-show="raisonEvaluationCours(c)" class="mt-1 text-[10px] font-semibold text-amber-200/90" x-text="raisonEvaluationCours(c)"></p>
@@ -2103,6 +2103,7 @@
                                 : /\bTP\b/i.test(summary) ? 'TP'
                                 : /\bTD\b/i.test(summary) ? 'TD' : 'CM',
                             salle: description.Salle || event.location || 'IUT',
+                            prof: description.Prof || '',
                             heure: `${startTime} - ${endTime}`,
                             heure_tri: startTime,
                             date: this.dateDansFuseau(start, 'Europe/Paris'),
@@ -2211,6 +2212,8 @@
                         : text.includes('TD') ? 'TD' : 'CM';
                     const roomMatch = text.match(/Salle\(s\)\s*(?:\|\s*)*([A-Z0-9-]+)/);
                     const roomAlt = text.match(/\b(C\d{3}|D\d{3}[A-Z]*|D\d{3}(?:-Bis)?)\b/);
+                    const profMatch = text.match(/Enseignant\(s\)\s*(?:\|\s*)*([A-Za-z]+)/);
+                    const profAlt = text.match(/\b(JMBo|EmMo|CMa|RCh|PCr|CAla|EDu|CeLa|IMo|FAB)\b/);
                     const modules = {
                         SYS1: "Systèmes d'exploitation", DEV1: 'Initiation au développement',
                         BD1: 'Introduction aux bases de données', WEB1: "Développement d'interfaces web",
@@ -2223,6 +2226,7 @@
                     if (subject === 'Cours Informatique' && text.includes('DS DEV1')) subject = 'Devoir sur table - Initiation au développement';
                     return {
                         matiere: subject, type, salle: (roomMatch?.[1] || roomAlt?.[1] || 'IUT').replace('---', '').trim(),
+                        prof: type === 'Autonomie' ? '' : (profMatch?.[1] || profAlt?.[1] || ''),
                         heure: `${start} - ${end}`, heure_tri: start, code_brut: text.slice(0, 40)
                     };
                 }
