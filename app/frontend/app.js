@@ -209,6 +209,8 @@ const { semaineIso, anneeSemaineIso } = window.SatellysCalendar;
                 sauverOptionsJour() { localStorage.setItem('satellys.day.options', JSON.stringify(this.dayOptions)); },
 
                 ...window.SatellysFeatures.theme,
+                ...window.SatellysFeatures.homework,
+                ...window.SatellysFeatures.absences,
 
                 notificationsDisponibles() {
                     return typeof Notification !== 'undefined' && 'serviceWorker' in navigator;
@@ -360,21 +362,6 @@ const { semaineIso, anneeSemaineIso } = window.SatellysCalendar;
                         .format(new Date()).replace(/^./, letter => letter.toLocaleUpperCase('fr-FR'));
                     const current = Object.values(this.edtParSemaine).flatMap(week => Object.values(week || {}).flat());
                     return current.filter(course => course.date === today || (!course.date && name === this.activeDay));
-                },
-
-                devoirsDuJour() {
-                    const today = this.dateISO();
-                    const tomorrow = this.dateISOOffset(1);
-                    return this.devoirs.filter(item => !item.completed && item.dueDate && item.dueDate >= today && item.dueDate <= tomorrow)
-                        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-                },
-
-                expirerDevoirs() {
-                    const active = this.devoirs.filter(item => !item.dueDate || item.dueDate >= this.dateISO());
-                    if (active.length === this.devoirs.length) return;
-                    this.devoirs = active;
-                    this.sauvegarderHorsLigne();
-                    if (navigator.onLine && this.isLoggedIn && !this.offlineMode) this.chargerDevoirs();
                 },
 
                 evaluationsDuJour() {
@@ -668,28 +655,6 @@ const { semaineIso, anneeSemaineIso } = window.SatellysCalendar;
                     localStorage.removeItem('calypso.credentials');
                 },
 
-                async chargerDevoirs() {
-                    if (!this.isLoggedIn || this.devoirsLoading || this.offlineMode || !navigator.onLine) return;
-                    this.devoirsLoading = true;
-                    this.devoirsError = '';
-                    try {
-                        const response = await fetch(this.apiUrl('/api/homework'), {
-                            cache: 'no-store',
-                            headers: { Accept: 'application/json' }
-                        });
-                        const data = await response.json();
-                        if (!response.ok) throw new Error(data.error || 'Impossible de charger les devoirs.');
-                        if (!Array.isArray(data.items)) throw new Error('Réponse devoirs invalide.');
-                        this.devoirs = data.items;
-                        this.sauvegarderHorsLigne();
-                        this.verifierRappels();
-                    } catch (error) {
-                        this.devoirsError = error instanceof Error ? error.message : 'Impossible de charger les devoirs.';
-                    } finally {
-                        this.devoirsLoading = false;
-                    }
-                },
-
                 async chargerMarquagesCours() {
                     if (!this.isLoggedIn || this.courseMarksLoading || this.offlineMode || !navigator.onLine) return;
                     this.courseMarksLoading = true;
@@ -745,144 +710,12 @@ const { semaineIso, anneeSemaineIso } = window.SatellysCalendar;
                     }
                 },
 
-                ouvrirAjoutDevoir() {
-                    if (this.offlineMode || !navigator.onLine) return;
-                    this.devoirForm = { title: '', course: '', dueDate: this.dateIsoPourJour(this.activeDay), notes: '' };
-                    this.devoirFormError = '';
-                    this.devoirModalOpen = true;
-                },
-
-                ouvrirAjoutDevoirDepuisCours(cours) {
-                    if (this.offlineMode || !navigator.onLine) return;
-                    this.devoirForm = {
-                        title: '',
-                        course: cours.matiere || '',
-                        dueDate: cours.date || this.dateIsoPourJour(this.activeDay),
-                        notes: ''
-                    };
-                    this.devoirFormError = '';
-                    this.devoirModalOpen = true;
-                },
-
-                fermerAjoutDevoir() {
-                    if (this.devoirSaving) return;
-                    this.devoirModalOpen = false;
-                    this.devoirFormError = '';
-                },
-
-                async enregistrerDevoir() {
-                    if (this.devoirSaving || this.offlineMode || !navigator.onLine) return;
-                    const title = this.devoirForm.title.trim();
-                    if (!title) {
-                        this.devoirFormError = 'Indique ce que tu dois faire.';
-                        return;
-                    }
-                    this.devoirSaving = true;
-                    this.devoirFormError = '';
-                    try {
-                        const response = await fetch(this.apiUrl('/api/homework'), {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                            body: JSON.stringify({
-                                action: 'add',
-                                title,
-                                course: this.devoirForm.course.trim(),
-                                dueDate: this.devoirForm.dueDate,
-                                notes: this.devoirForm.notes.trim()
-                            })
-                        });
-                        const data = await response.json();
-                        if (!response.ok) throw new Error(data.error || 'Impossible d’enregistrer le devoir.');
-                        this.devoirs = Array.isArray(data.items) ? data.items : this.devoirs;
-                        this.devoirModalOpen = false;
-                        this.sauvegarderHorsLigne();
-                        this.verifierRappels();
-                    } catch (error) {
-                        this.devoirFormError = error instanceof Error ? error.message : 'Impossible d’enregistrer le devoir.';
-                    } finally {
-                        this.devoirSaving = false;
-                    }
-                },
-
-                async basculerDevoir(devoir) {
-                    await this.modifierDevoir({ action: 'complete', id: devoir.id, completed: !devoir.completed });
-                },
-
-                async supprimerDevoir(devoir) {
-                    if (!window.confirm(`Supprimer « ${devoir.title} » ?`)) return;
-                    await this.modifierDevoir({ action: 'delete', id: devoir.id });
-                },
-
-                async modifierDevoir(payload) {
-                    if (this.offlineMode || !navigator.onLine) return;
-                    this.devoirsError = '';
-                    try {
-                        const response = await fetch(this.apiUrl('/api/homework'), {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                            body: JSON.stringify(payload)
-                        });
-                        const data = await response.json();
-                        if (!response.ok) throw new Error(data.error || 'Impossible de modifier le devoir.');
-                        this.devoirs = Array.isArray(data.items) ? data.items : this.devoirs;
-                        this.sauvegarderHorsLigne();
-                        this.verifierRappels();
-                    } catch (error) {
-                        this.devoirsError = error instanceof Error ? error.message : 'Impossible de modifier le devoir.';
-                    }
-                },
-
-                formaterDateDevoir(value) {
-                    if (!value) return '';
-                    const date = new Date(`${value}T12:00:00`);
-                    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('fr-FR', {
-                        weekday: 'short', day: 'numeric', month: 'short'
-                    });
-                },
-
                 dateIsoPourJour(jour) {
                     const index = Object.keys(this.joursMapping).indexOf(jour);
                     const janvierQuatre = new Date(Date.UTC(this.annee, 0, 4));
                     const lundi = new Date(janvierQuatre);
                     lundi.setUTCDate(janvierQuatre.getUTCDate() + (this.semaine - 1) * 7 - 6 + Math.max(0, index));
                     return lundi.toISOString().slice(0, 10);
-                },
-
-                matieresDuSemestre(semestre) {
-                    return MATIERES_IUT.filter(matiere => matiere.semestre === semestre);
-                },
-
-                matieresHorsReferentiel() {
-                    const references = new Set(MATIERES_IUT.map(matiere => matiere.intitule));
-                    const emploi = Object.values(this.edtParSemaine)
-                        .flatMap(semaine => Object.values(semaine || {}).flat())
-                        .map(cours => String(cours?.matiere || '').trim())
-                        .filter(matiere => matiere && !references.has(matiere));
-                    if (this.devoirForm.course && !references.has(this.devoirForm.course)) emploi.push(this.devoirForm.course);
-                    return [...new Set(emploi)]
-                        .sort((a, b) => a.localeCompare(b, 'fr'));
-                },
-
-                devoirsParMatiere() {
-                    const groups = new Map();
-                    this.devoirs.forEach(devoir => {
-                        const course = String(devoir.course || '').trim() || 'Autres devoirs';
-                        if (!groups.has(course)) groups.set(course, { course, items: [], pending: 0, nextDue: '' });
-                        const group = groups.get(course);
-                        group.items.push(devoir);
-                        if (!devoir.completed) {
-                            group.pending += 1;
-                            if (devoir.dueDate && (!group.nextDue || devoir.dueDate < group.nextDue)) group.nextDue = devoir.dueDate;
-                        }
-                    });
-                    return [...groups.values()]
-                        .map(group => ({
-                            ...group,
-                            resume: group.nextDue
-                                ? `Prochaine échéance : ${this.formaterDateDevoir(group.nextDue)}`
-                                : (group.pending ? 'Aucune échéance renseignée' : 'Tous les devoirs sont terminés')
-                        }))
-                        .sort((a, b) => (b.pending - a.pending) || a.course.localeCompare(b.course, 'fr'));
                 },
 
                 analyserEvaluation(summary, description = {}, location = '') {
@@ -971,140 +804,6 @@ const { semaineIso, anneeSemaineIso } = window.SatellysCalendar;
                     if (typeof profile.studentClass === 'string' && profile.studentClass.trim()) {
                         this.profileClass = profile.studentClass.trim();
                     }
-                },
-
-                async chargerAbsences(forceRefresh = false) {
-                    if (this.absencesLoaded || this.absencesLoading) return;
-                    this.absencesLoading = true;
-                    this.absencesError = '';
-                    try {
-                        const response = await fetch(this.apiUrl('/api/absences'), {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                numeroEtudiant: this.numEtudiant.trim(),
-                                password: this.password,
-                                forceRefresh
-                            })
-                        });
-                        const responseText = await response.text();
-                        let data;
-                        try {
-                            data = JSON.parse(responseText);
-                        } catch {
-                            throw new Error(response.ok
-                                ? 'Réponse absences invalide.'
-                                : `Le proxy a répondu HTTP ${response.status}. Redémarre app/backend/proxy.py.`);
-                        }
-                        if (!response.ok) throw new Error(data.error || 'Impossible de charger les absences.');
-                        if (!Array.isArray(data.absences)) throw new Error('Réponse absences invalide.');
-                        this.absences = data.absences.map(absence => this.normaliserAbsence(absence));
-                        this.absencesLoaded = true;
-                    } catch (error) {
-                        this.absencesError = error instanceof Error ? error.message : 'Impossible de charger les absences.';
-                    } finally {
-                        this.absencesLoading = false;
-                    }
-                },
-
-                async actualiserAbsences() {
-                    this.absencesLoaded = false;
-                    this.absences = [];
-                    await this.chargerAbsences(true);
-                },
-
-                nombreAbsencesNonJustifiees() {
-                    return this.absences.filter(absence => !absence.justifiee).length;
-                },
-
-                absencesTriees() {
-                    return [...this.absences].sort((a, b) => Number(Boolean(a.justifiee)) - Number(Boolean(b.justifiee)) || String(b.debut || '').localeCompare(String(a.debut || '')));
-                },
-
-                nombreUesConcernees() {
-                    return new Set(this.absences
-                        .map(absence => String(absence.ue || '').trim())
-                        .filter(Boolean)).size;
-                },
-
-                absenceKey(absence, index) {
-                    return `${absence.debut || ''}|${absence.fin || ''}|${absence.ue || ''}|${index}`;
-                },
-
-                normaliserAbsence(absence) {
-                    const start = absence.heure_debut || this.extraireHeure(absence.debut);
-                    const end = absence.heure_fin || this.extraireHeure(absence.fin);
-                    const module = absence.module || '';
-                    const course = absence.cours || this.nomCoursDepuisModule(module);
-                    return {
-                        ...absence,
-                        ue: absence.ue || this.ueDepuisModule(module),
-                        cours: course,
-                        heure_debut: start,
-                        heure_fin: end,
-                        duree: absence.duree || this.calculerDuree(start, end)
-                    };
-                },
-
-                ueDepuisModule(module) {
-                    const match = String(module).match(/\bUE\s*([A-Z0-9][A-Z0-9._ -]*)/i);
-                    return match ? `UE ${match[1].trim().replace(/\s+/g, ' ')}` : '';
-                },
-
-                nomCoursDepuisModule(module) {
-                    const names = {
-                        SYS1: "Systèmes d'exploitation",
-                        DEV1: 'Initiation au développement',
-                        BD1: 'Introduction aux bases de données',
-                        WEB1: "Développement d'interfaces web",
-                        GPO1: 'Gestion de projet et des organisations',
-                        ECO1: 'Économie',
-                        MD1: 'Mathématiques discrètes',
-                        COM1: 'Communication',
-                        ANG1: 'Anglais',
-                        'SAE1.5': 'Recueil de besoins',
-                        'SAE1.3': "Installation d'un poste pour le développement"
-                    };
-                    const entry = Object.entries(names).find(([code]) =>
-                        new RegExp(`\\b${code.replace('.', '\\.')}\\b`, 'i').test(String(module)));
-                    return entry ? entry[1] : module;
-                },
-
-                calculerDuree(start, end) {
-                    if (!start || !end) return '';
-                    const toMinutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
-                    const minutes = Math.max(0, toMinutes(end) - toMinutes(start));
-                    return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`;
-                },
-
-                dureeTotaleAbsences() {
-                    const minutes = this.absences.reduce((total, absence) => {
-                        const match = String(absence.duree || '').match(/^(\d+)h(\d{2})$/);
-                        return total + (match ? Number(match[1]) * 60 + Number(match[2]) : 0);
-                    }, 0);
-                    return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`;
-                },
-
-                formatAbsenceDate(absence) {
-                    if (absence.date) return absence.date;
-                    const match = String(absence.debut || '').match(/^(\d{2})-(\d{2})-(\d{4})/);
-                    if (!match) return 'Date inconnue';
-                    const mois = [
-                        'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-                        'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'
-                    ];
-                    return `${match[1]} ${mois[Number(match[2]) - 1]} ${match[3]}`;
-                },
-
-                formatAbsenceTime(absence) {
-                    const debut = absence.heure_debut || this.extraireHeure(absence.debut);
-                    const fin = absence.heure_fin || this.extraireHeure(absence.fin);
-                    return debut && fin ? `${debut} → ${fin}` : 'Horaire indisponible';
-                },
-
-                extraireHeure(value) {
-                    const match = String(value || '').match(/\s(\d{1,2})h(\d{2})$/);
-                    return match ? `${match[1].padStart(2, '0')}:${match[2]}` : '';
                 },
 
                 async chargerEmploiDuTempsDynamique(semaineDemandee = this.semaine, forceRefresh = false, anneeDemandee = this.annee) {
