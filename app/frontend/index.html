@@ -156,7 +156,7 @@
                     <div class="min-w-0 flex-1">
                         <p class="mb-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-100/90">Espace étudiant</p>
                         <h1 class="break-words text-lg font-extrabold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)] sm:text-2xl" x-text="profileName ? 'Salut, ' + profileName + ' !' : 'Bienvenue !'"></h1>
-                        <p x-show="offlineMode" class="mt-1 text-[10px] font-bold text-amber-100">Mode hors ligne · données enregistrées</p>
+                        <div x-show="offlineMode" class="mt-2 flex flex-wrap items-center gap-2"><span class="text-[10px] font-bold text-amber-100">Mode hors ligne · données enregistrées</span><button @click="quitterModeHorsLigne()" class="rounded-lg border border-white/30 bg-slate-950/25 px-2 py-1 text-[10px] font-bold text-white">Se reconnecter</button></div>
                     </div>
                     <button @click="deconnecter()" class="shrink-0 rounded-2xl border border-white/25 bg-slate-950/20 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-slate-950/35" title="Déconnexion">
                         Déconnexion
@@ -886,7 +886,7 @@
                                     this.edt = this.edtParSemaine[this.cleSemaine()];
                                     this.chargerEmploiDuTempsDynamique(this.semaine, true).catch(error => {
                                         console.warn('Actualisation EDT différée.', error);
-                                        this.offlineMode = true;
+                                        this.offlineMode = !navigator.onLine;
                                     });
                                 } else {
                                     this.loading = true;
@@ -1333,7 +1333,12 @@
                         const response = await fetch(this.apiUrl('/api/session'), { cache: 'no-store' });
                         if (!response.ok) return;
                         const session = await response.json();
-                        if (!session.authenticated) return;
+                        if (!session.authenticated) {
+                            this.authError = 'Ta session a expiré. Reconnecte-toi pour synchroniser tes données.';
+                            this.offlineMode = false;
+                            this.isLoggedIn = false;
+                            return;
+                        }
                         this.offlineMode = false;
                         this.isLoggedIn = true;
                         this.mettreAJourProfilGpu(session.gpuProfile);
@@ -1345,8 +1350,14 @@
                         this.sauvegarderHorsLigne();
                         this.verifierRappels();
                     } catch {
-                        this.offlineMode = true;
+                        this.offlineMode = !navigator.onLine;
                     }
+                },
+
+                quitterModeHorsLigne() {
+                    this.authError = 'Reconnecte-toi pour synchroniser tes données.';
+                    this.offlineMode = false;
+                    this.isLoggedIn = false;
                 },
 
                 async chargerNotes(forceRefresh = false) {
