@@ -209,17 +209,19 @@
 
                     <section class="rounded-3xl border border-slate-800 bg-appcard p-4 shadow-lg">
                         <div class="mb-3 flex items-center justify-between">
-                            <div><p class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-teal-300">Emploi du temps</p><h3 class="mt-1 text-base font-extrabold text-white">Cours du jour</h3></div>
+                            <div class="min-w-0"><p class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-teal-300">Ta journée</p><h3 class="mt-1 text-base font-extrabold text-white">Chronologie</h3><p class="mt-1 text-[10px] text-slate-500" x-text="resumeChronologie()"></p></div>
                             <button @click="ouvrirVueCoursJour()" class="text-[10px] font-bold text-teal-300">Voir la semaine →</button>
                         </div>
-                        <template x-for="cours in coursDuJour()" :key="cours.code_brut">
-                            <button @click="ouvrirAjoutDevoirDepuisCours(cours)" class="flex w-full items-center gap-3 border-t border-slate-800/80 py-3 text-left">
-                                <span class="w-20 shrink-0 rounded-xl bg-slate-900 px-2 py-2 text-center text-[10px] font-extrabold text-teal-200" x-text="cours.heure"></span>
-                                <span class="min-w-0 flex-1"><span class="block truncate text-xs font-extrabold text-white" x-text="cours.matiere"></span><span class="mt-1 block truncate text-[10px] text-slate-400" x-text="cours.type === 'Autonomie' || !cours.prof ? cours.salle : cours.salle + ' · ' + cours.prof"></span></span>
-                                <span x-show="estEvaluationCours(cours)" class="rounded-full bg-amber-400 px-2 py-1 text-[8px] font-black text-slate-950" x-text="libelleEvaluationCours(cours)"></span>
-                            </button>
+                        <template x-for="(cours, index) in coursDuJour()" :key="cours.code_brut">
+                            <div>
+                                <div x-show="pauseEntre(coursDuJour()[index - 1], cours)" class="my-2 ml-[4.5rem] flex items-center gap-2 rounded-xl bg-slate-900/60 px-3 py-2 text-[10px] font-semibold text-slate-400"><span>☕</span><span x-text="pauseEntre(coursDuJour()[index - 1], cours)"></span></div>
+                                <div class="flex items-stretch gap-3 border-t border-slate-800/80 py-3" :class="statutCours(cours) === 'en cours' ? 'rounded-xl border border-teal-400/40 bg-teal-400/5 px-2' : ''">
+                                    <div class="flex w-16 shrink-0 flex-col items-center"><span class="rounded-xl bg-slate-900 px-2 py-2 text-center text-[10px] font-extrabold text-teal-200" x-text="heureDebutCours(cours)"></span><span class="my-1 w-px flex-1 bg-slate-700"></span><span class="text-[9px] text-slate-500" x-text="heureFinCours(cours)"></span></div>
+                                    <div class="min-w-0 flex-1 py-1"><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold text-white" x-text="cours.matiere"></span><span x-show="statutCours(cours) !== 'à venir'" class="rounded-full bg-teal-400/15 px-2 py-0.5 text-[9px] font-bold text-teal-200" x-text="statutCours(cours) === 'en cours' ? 'En cours' : 'Terminé'"></span><span x-show="estEvaluationCours(cours)" class="rounded-full bg-amber-400 px-2 py-0.5 text-[8px] font-black text-slate-950" x-text="libelleEvaluationCours(cours)"></span></div><p class="mt-1 break-words text-[10px] text-slate-400" x-text="cours.type === 'Autonomie' || !cours.prof ? cours.salle : cours.salle + ' · ' + cours.prof"></p></div>
+                                </div>
+                            </div>
                         </template>
-                        <p x-show="!coursDuJour().length" class="rounded-2xl bg-slate-900/60 p-4 text-center text-xs text-slate-400" x-text="navigator.onLine ? 'Aucun cours prévu aujourd’hui.' : 'Aucun cours enregistré pour aujourd’hui.'"></p>
+                        <div x-show="!coursDuJour().length" class="rounded-2xl bg-slate-900/60 p-4 text-center"><p class="text-xs font-bold text-white">Journée libre 🎉</p><p class="mt-1 text-[10px] text-slate-400" x-text="prochainCoursResume()"></p><button @click="ouvrirVueCoursJour()" class="mt-3 rounded-xl bg-teal-400/10 px-3 py-2 text-[10px] font-bold text-teal-300">Consulter l’EDT</button></div>
                     </section>
 
                     <section x-show="devoirsDuJour().length" class="rounded-3xl border border-slate-800 bg-appcard p-4 shadow-lg">
@@ -232,7 +234,6 @@
                         <template x-for="evaluation in evaluationsDuJour()" :key="evaluation.code_brut"><div class="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-slate-950/35 p-3"><div><p class="text-xs font-extrabold text-white" x-text="evaluation.matiere"></p><p class="mt-1 text-[10px] text-slate-300" x-text="evaluation.heure + ' · ' + evaluation.salle"></p></div><span class="rounded-lg bg-amber-400 px-2 py-1 text-[8px] font-black text-slate-950" x-text="libelleEvaluationCours(evaluation)"></span></div></template>
                     </section>
 
-                    <button @click="ouvrirAjoutDevoir()" :disabled="offlineMode" class="flex min-h-12 min-w-0 w-full items-center justify-center gap-2 rounded-2xl bg-teal-500 px-4 py-3 text-center text-sm font-extrabold text-slate-950 shadow-lg transition-shadow disabled:opacity-50" x-text="offlineMode ? 'Consultation hors ligne · ajout indisponible' : '＋ Ajouter un devoir rapidement'"></button>
                 </div>
                 
                 <!-- VUE COURS -->
@@ -1163,6 +1164,34 @@
                 evaluationsDuJour() {
                     return this.coursDuJour().filter(course => this.estEvaluationCours(course));
                 },
+
+                heureDebutCours(course) { return String(course?.heure || '').split(/\s*[-–]\s*/)[0] || ''; },
+                heureFinCours(course) { return String(course?.heure || '').split(/\s*[-–]\s*/)[1] || ''; },
+                statutCours(course) {
+                    const now = new Date();
+                    const hm = value => { const [h, m] = String(value || '').split(':').map(Number); return h * 60 + (m || 0); };
+                    const range = String(course?.heure || '').match(/(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})/);
+                    if (!range) return 'à venir';
+                    const current = now.getHours() * 60 + now.getMinutes();
+                    return current >= hm(range[1]) && current < hm(range[2]) ? 'en cours' : current >= hm(range[2]) ? 'terminé' : 'à venir';
+                },
+                pauseEntre(previous, next) {
+                    const end = String(previous?.heure || '').match(/[-–]\s*(\d{1,2}:\d{2})/);
+                    const start = String(next?.heure || '').match(/(\d{1,2}:\d{2})/);
+                    if (!end || !start) return '';
+                    const mins = value => { const [h, m] = value.split(':').map(Number); return h * 60 + m; };
+                    const gap = mins(start[1]) - mins(end[1]);
+                    return gap >= 20 ? `Pause de ${Math.floor(gap / 60) ? `${Math.floor(gap / 60)} h ` : ''}${gap % 60 ? `${gap % 60} min` : ''}` : '';
+                },
+                resumeChronologie() {
+                    const courses = this.coursDuJour();
+                    const current = courses.find(c => this.statutCours(c) === 'en cours');
+                    const next = courses.find(c => this.statutCours(c) === 'à venir');
+                    if (current) return `En cours : ${current.matiere}`;
+                    if (next) return `Prochain cours à ${this.heureDebutCours(next)} · ${next.matiere}`;
+                    return courses.length ? 'Tous les cours sont terminés' : 'Aucun cours prévu aujourd’hui';
+                },
+                prochainCoursResume() { return this.offlineMode ? 'Aucun cours aujourd’hui dans les données synchronisées.' : 'Aucun cours prévu aujourd’hui. Ta prochaine journée de cours est dans l’EDT.'; },
 
                 resumeJournee() {
                     const classes = this.coursDuJour().length;
