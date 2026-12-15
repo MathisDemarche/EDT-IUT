@@ -451,7 +451,7 @@
                             <article class="rounded-2xl border border-slate-800 bg-appcard p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Crédits ECTS</p><p class="mt-2 text-xl font-extrabold text-white" x-text="notesReport?.ects_acquired == null ? '—' : notesReport.ects_acquired + ' / ' + (notesReport.ects_total ?? '—')"></p><div x-show="Number(notesReport?.ects_total) > 0" class="mt-2 h-2 overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-teal-400" :style="{width: Math.min(100, (Number(notesReport.ects_acquired || 0) / Number(notesReport.ects_total)) * 100) + '%'}"></div></div></article>
                             <article class="rounded-2xl border border-slate-800 bg-appcard p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rang de promotion</p><p class="mt-2 text-xl font-extrabold text-white" x-text="notesReport?.rank ? notesReport.rank + (notesReport.rank_total ? ' / ' + notesReport.rank_total : '') : '—'"></p></article>
                         </div>
-                        <details class="rounded-2xl border border-slate-800 bg-appcard p-3"><summary class="flex cursor-pointer items-center justify-between gap-3 text-xs font-bold text-slate-300"><span>Suivi du semestre</span><span class="font-extrabold" :class="{'text-emerald-400': notesReport?.progression_status === 'met', 'text-amber-400': notesReport?.progression_status === 'pending', 'text-red-400': notesReport?.progression_status === 'not_met'}" x-text="libelleProgression(notesReport?.progression_status)"></span></summary><div class="mt-2 space-y-1 border-t border-slate-800 pt-2"><p x-show="notesMissingUes().length" class="text-[10px] text-amber-300" x-text="'UE sans moyenne : ' + notesMissingUes().join(', ')"></p><p x-show="notesFailedUes().length" class="text-[10px] text-red-300" x-text="'UE sous 10 : ' + notesFailedUes().join(', ')"></p><p class="text-[10px] text-slate-500">La validation définitive appartient au jury. Les UE sont celles présentes dans le relevé Calypso.</p></div></details>
+                        <details class="rounded-2xl border border-slate-800 bg-appcard p-3"><summary class="flex cursor-pointer items-center justify-between gap-3 text-xs font-bold text-slate-300"><span>Suivi du semestre</span><span class="font-extrabold" :class="{'text-emerald-400': notesReport?.progression_status === 'met', 'text-amber-400': notesReport?.progression_status === 'pending', 'text-red-400': notesReport?.progression_status === 'not_met'}" x-text="libelleProgression(notesReport?.progression_status)"></span></summary><div class="mt-2 space-y-1 border-t border-slate-800 pt-2"><p x-show="notesBelow8Ues().length" class="text-[10px] text-red-300" x-text="'UE sous 8 : ' + notesBelow8Ues().join(', ')"></p><p x-show="notesCompensableUes().length" class="text-[10px] text-amber-300" x-text="'UE entre 8 et 10 : ' + notesCompensableUes().join(', ') + ' (maximum 2)'"></p><p x-show="notesMissingUes().length" class="text-[10px] text-amber-300" x-text="'UE sans moyenne : ' + notesMissingUes().join(', ')"></p><p class="text-[10px] text-slate-500">Règle indicative : aucune UE sous 8, et deux UE maximum sous 10. La validation définitive appartient au jury.</p></div></details>
 
                         <section class="rounded-3xl border border-slate-800 bg-appcard p-4">
                             <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-white">Notes du semestre</h3><p class="mt-1 text-[10px] text-slate-500" x-text="(notesReport?.subjects?.length || 0) + ' matières · ' + (notesReport?.evaluations_count || 0) + ' évaluations'"></p></div><div class="flex gap-1"><button @click="notesView='ue'; localStorage.setItem('satellys.notes.view','ue')" :class="notesView==='ue' ? 'bg-indigo-500/20 text-indigo-200' : 'text-slate-400'" class="rounded-lg px-2 py-2 text-[10px] font-bold">Par UE</button><button @click="notesView='subjects'; localStorage.setItem('satellys.notes.view','subjects')" :class="notesView==='subjects' ? 'bg-teal-500/20 text-teal-200' : 'text-slate-400'" class="rounded-lg px-2 py-2 text-[10px] font-bold">Matières</button></div></div>
@@ -1419,14 +1419,22 @@
                 },
 
                 libelleProgression(status) {
-                    if (status === 'met') return 'Aucune UE sous 10 (indicatif)';
-                    if (status === 'not_met') return 'Au moins une UE sous 10 (indicatif)';
-                    if (status === 'pending') return 'Notes manquantes';
+                    if (status === 'met') return 'Seuils respectés (indicatif)';
+                    if (status === 'not_met') return 'Limite de compensation dépassée';
+                    if (status === 'pending') return 'À confirmer · notes manquantes';
                     return 'Non disponible';
                 },
 
                 notesFailedUes() {
                     return Array.isArray(this.notesReport?.failed_ues) ? this.notesReport.failed_ues : [];
+                },
+
+                notesBelow8Ues() {
+                    return Array.isArray(this.notesReport?.below_8_ues) ? this.notesReport.below_8_ues : [];
+                },
+
+                notesCompensableUes() {
+                    return Array.isArray(this.notesReport?.compensable_ues) ? this.notesReport.compensable_ues : [];
                 },
 
                 notesMissingUes() {

@@ -1151,10 +1151,11 @@ def build_notes_view(report):
     semester = releve.get("semestre") or {}
     graded_ues = [ue for ue in ues if parse_grade(ue["average"]) is not None]
     missing_ues = [ue for ue in ues if parse_grade(ue["average"]) is None]
-    failed_ues = [ue for ue in graded_ues if parse_grade(ue["average"]) < 10]
+    below_8_ues = [ue for ue in graded_ues if parse_grade(ue["average"]) < 8]
+    compensable_ues = [ue for ue in graded_ues if 8 <= parse_grade(ue["average"]) < 10]
     estimated_average = weighted_average((ue["average"], ue["ects_total"] or 1) for ue in graded_ues)
     official_average = (semester.get("notes") or {}).get("value")
-    progression_status = "not_met" if failed_ues else "pending" if missing_ues else "met"
+    progression_status = "not_met" if below_8_ues or len(compensable_ues) > 2 else "pending" if missing_ues else "met"
     rank = semester.get("rang") or {}
     acquired_values = [parse_grade(ue["ects"]) for ue in ues if ue.get("ects") not in (None, "")]
     total_values = [parse_grade(ue["ects_total"]) for ue in ues if ue.get("ects_total") not in (None, "")]
@@ -1173,7 +1174,10 @@ def build_notes_view(report):
         "rank": rank.get("value"),
         "rank_total": rank.get("total"),
         "progression_status": progression_status,
-        "failed_ues": [ue["code"] for ue in failed_ues],
+        "failed_ues": [ue["code"] for ue in below_8_ues] + ([ue["code"] for ue in compensable_ues] if len(compensable_ues) > 2 else []),
+        "below_8_ues": [ue["code"] for ue in below_8_ues],
+        "compensable_ues": [ue["code"] for ue in compensable_ues],
+        "compensation_limit": 2,
         "missing_ues": [ue["code"] for ue in missing_ues],
         "ects_acquired": f"{ects_acquired:g}" if ects_acquired is not None else None,
         "ects_total": f"{ects_total:g}" if ects_total is not None else None,
