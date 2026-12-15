@@ -3,11 +3,11 @@
 ## Current shape
 
 Satellys is a small Python web server with a PWA frontend. `app/backend/proxy.py`
-starts the server; HTTP routes and response handling live in
-`app/backend/http_handler.py`. Encrypted persistence, GPU/Calypso access, and
-parsing live in focused backend modules. The frontend keeps markup and Alpine
-bindings in `app/frontend/index.html`, with styling and behavior in separate
-assets.
+starts the server; `app/backend/http_handler.py` handles HTTP details; route
+dispatch and domain actions live in `app/backend/api_routes.py` and focused
+route modules. Encrypted persistence, GPU/Calypso access, and parsing live in
+their own backend modules. The frontend keeps markup and Alpine bindings in
+`app/frontend/index.html`, with styling and behavior in separate assets.
 
 The first change separates the frontend assets while keeping the existing
 routes, DOM, API payloads, and deployment entry point intact:
@@ -24,8 +24,10 @@ live in `app/backend/gpu_client.py`; calendar retrieval and its short-lived
 cache live in `app/backend/schedule_service.py`; Calypso calls and grade
 normalization live in `app/backend/calypso_client.py` and
 `app/backend/grades.py`; encrypted sessions and student planning data live in
-`app/backend/storage.py`; HTTP routes and response formatting live in
-`app/backend/http_handler.py`. The existing API responses are preserved.
+`app/backend/storage.py`; HTTP transport lives in `app/backend/http_handler.py`;
+session, homework/DS, and student-data routes live in
+`app/backend/session_routes.py`, `app/backend/planning_routes.py`, and
+`app/backend/student_data_routes.py`. The existing API responses are preserved.
 
 ## Target shape
 
@@ -69,7 +71,8 @@ app/
    login/profile/absence retrieval, and encrypted persistence are extracted.
 5. **Update deployment and remove compatibility code.** The systemd entry point
    remains `app/backend/proxy.py`; it now only starts the HTTP server and expiry
-   worker. Remove compatibility imports after the module layout settles.
+   worker. Route handling is split by domain; remove compatibility imports
+   after the module layout settles.
 
 Each step should be a separate reviewable change. Keep the existing single
 server deployment until measurements or operational needs justify distributing

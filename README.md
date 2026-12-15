@@ -7,7 +7,11 @@ Application web mobile pour l'emploi du temps, les absences et les notes de l'IU
 ```text
 app/
   backend/proxy.py                 Point de démarrage du serveur
-  backend/http_handler.py          Routes HTTP et réponses API
+  backend/http_handler.py          Transport HTTP, cookies et en-têtes
+  backend/api_routes.py            Dispatch des routes HTTP
+  backend/session_routes.py        État de connexion et déconnexion
+  backend/planning_routes.py       Devoirs et marquages DS
+  backend/student_data_routes.py   EDT, absences et notes
   backend/gpu_parsers.py           Analyse des absences et calendriers GPU
   backend/gpu_client.py            Connexion GPU, profil et récupération d'absences
   backend/schedule_service.py      Récupération et cache court de l'EDT GPU
