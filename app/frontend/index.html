@@ -446,7 +446,7 @@
                             </select>
                         </label>
                         <p x-show="notesReport?.date" class="-mt-2 px-1 text-[10px] text-slate-500" x-text="'Date du relevé : ' + notesReport.date"></p>
-                        <article class="rounded-3xl border border-teal-500/25 bg-gradient-to-br from-teal-500/15 to-appcard p-4 shadow-lg"><p class="text-[10px] font-bold uppercase tracking-wider text-teal-300">Moyenne officielle</p><p class="mt-2 text-3xl font-extrabold text-white" x-text="formatNote(notesReport?.official_average)"></p><p class="mt-1 text-[10px] text-slate-400">Publiée par Calypso</p></article>
+                        <article class="rounded-3xl border border-teal-500/25 bg-gradient-to-br from-teal-500/15 to-appcard p-4 shadow-lg"><p class="text-[10px] font-bold uppercase tracking-wider text-teal-300">Moyenne générale</p><p class="mt-2 text-3xl font-extrabold text-white" x-text="formatNote(notesReport?.official_average ?? notesReport?.general_average)"></p><p class="mt-1 text-[10px] text-slate-400" x-text="notesReport?.official_average != null ? 'Publiée par Calypso' : 'Estimée à partir des moyennes d’UE disponibles'"></p></article>
                         <div class="grid grid-cols-2 gap-3">
                             <article class="rounded-2xl border border-slate-800 bg-appcard p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Crédits ECTS</p><p class="mt-2 text-xl font-extrabold text-white" x-text="notesReport?.ects_acquired == null ? '—' : notesReport.ects_acquired + ' / ' + (notesReport.ects_total ?? '—')"></p><div x-show="Number(notesReport?.ects_total) > 0" class="mt-2 h-2 overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-teal-400" :style="{width: Math.min(100, (Number(notesReport.ects_acquired || 0) / Number(notesReport.ects_total)) * 100) + '%'}"></div></div></article>
                             <article class="rounded-2xl border border-slate-800 bg-appcard p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rang de promotion</p><p class="mt-2 text-xl font-extrabold text-white" x-text="notesReport?.rank ? notesReport.rank + (notesReport.rank_total ? ' / ' + notesReport.rank_total : '') : '—'"></p></article>
@@ -460,7 +460,7 @@
                             <div x-show="notesView==='ue'" class="mt-3 flex flex-col gap-3">
                                 <template x-for="ue in notesUesFiltered()" :key="ue.code">
                                     <details data-note-accordion class="overflow-hidden rounded-2xl border border-indigo-500/25 bg-indigo-500/5">
-                                        <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4"><div class="min-w-0"><p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300" x-text="ue.code"></p><p class="mt-1 whitespace-normal text-sm font-extrabold leading-snug text-white" x-text="ue.title"></p><p class="mt-2 text-[10px] font-semibold text-slate-400" x-text="ue.subjects.length + ' matières · ' + (ue.ects == null ? 'ECTS —' : ue.ects + ' / ' + (ue.ects_total ?? '—') + ' ECTS')"></p><p class="mt-1 text-[10px] text-slate-500" x-text="'Rang : ' + (ue.rank ?? '—') + (ue.rank_total ? ' / ' + ue.rank_total : '') + ' · Bonus : ' + (ue.bonus ?? '0') + ' · Malus : ' + (ue.malus ?? '0')"></p></div><div class="flex shrink-0 items-center gap-2"><span class="text-base font-extrabold" :class="ue.average == null ? 'text-slate-400' : Number(String(ue.average).replace(',', '.')) < 10 ? 'text-red-400' : 'text-emerald-400'" x-text="formatNote(ue.average)"></span><span class="text-slate-500">⌄</span></div></summary>
+                                        <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4"><div class="min-w-0"><p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300" x-text="ue.code"></p><p class="mt-1 whitespace-normal text-sm font-extrabold leading-snug text-white" x-text="ue.title"></p><p class="mt-2 text-[10px] font-semibold text-slate-400" x-text="ue.subjects.length + ' matières · ' + (ue.ects == null ? 'ECTS —' : ue.ects + ' / ' + (ue.ects_total ?? '—') + ' ECTS')"></p><p class="mt-1 text-[10px] text-slate-500" x-text="'Rang : ' + (ue.rank ?? '—') + (ue.rank_total ? ' / ' + ue.rank_total : '') + ' · Bonus : ' + (ue.bonus ?? '0') + ' · Malus : ' + (ue.malus ?? '0')"></p></div><div class="flex shrink-0 items-center gap-2"><div class="text-right"><span class="block text-base font-extrabold" :class="ue.average == null ? 'text-slate-400' : Number(String(ue.average).replace(',', '.')) < 10 ? 'text-red-400' : 'text-emerald-400'" x-text="formatNote(ue.average)"></span><span class="mt-0.5 block text-[8px] text-slate-500" x-show="ue.average != null" x-text="ue.average_source === 'calypso' ? 'officielle' : 'estimée'"></span></div><span class="text-slate-500">⌄</span></div></summary>
                                         <div class="border-t border-slate-800 p-3">
                                             <template x-for="subject in ue.subjects" :key="subject.code">
                                                 <article class="mb-2 overflow-hidden rounded-2xl border border-slate-800 bg-appcard shadow-sm"><details data-note-accordion>
@@ -847,8 +847,9 @@
                     this.mettreAJourJours();
                     this.appliquerTheme(this.themeMode, false);
                     this.appliquerCouleur(this.accentColor, false);
-                    // Render the last saved timetable immediately; network checks can finish later.
-                    this.restaurerHorsLigne();
+                    // Hydrate the saved timetable without activating offline mode. The server
+                    // session below decides whether the cached profile can be shown.
+                    this.restaurerHorsLigne(false);
                     this.appReady = true;
                     document.getElementById('launch-screen')?.remove();
                     document.querySelector('[x-show="!appReady"]')?.remove();
@@ -888,7 +889,11 @@
                                     this.loading = true;
                                     this.startupMessage = 'Reconnexion sécurisée…';
                                     try { await this.chargerEmploiDuTempsDynamique(this.semaine, true); }
-                                    catch (error) { this.isLoggedIn = false; this.offlineMode = true; throw error; }
+                                    catch (error) {
+                                        this.offlineMode = !navigator.onLine;
+                                        if (!navigator.onLine) { this.isLoggedIn = false; throw error; }
+                                        console.warn('Emploi du temps temporairement indisponible.', error);
+                                    }
                                     finally { this.loading = false; }
                                 }
                                 {
@@ -905,7 +910,7 @@
                         }
                     } catch (error) {
                         console.warn('Initialisation locale impossible.', error);
-                        networkUnavailable = true;
+                        networkUnavailable = !navigator.onLine;
                     }
                     if (!this.isLoggedIn && networkUnavailable) this.restaurerHorsLigne();
                     document.addEventListener('visibilitychange', () => {
@@ -1073,7 +1078,7 @@
                     } catch (error) { console.warn('Sauvegarde hors ligne indisponible.', error); }
                 },
 
-                restaurerHorsLigne() {
+                restaurerHorsLigne(activateOfflineSession = true) {
                     try {
                         const snapshot = JSON.parse(localStorage.getItem('satellys.offline.snapshot') || 'null');
                         if (!snapshot?.numeroEtudiant || !snapshot?.edtParSemaine) return false;
@@ -1092,10 +1097,12 @@
                         this.offlineSavedAt = snapshot.savedAt || '';
                         this.appliquerMarquagesCours();
                         this.mettreAJourJours();
-                        this.offlineMode = true;
-                        this.isLoggedIn = true;
-                        this.startupMessage = 'Consultation hors ligne';
-                        this.authError = '';
+                        if (activateOfflineSession) {
+                            this.offlineMode = true;
+                            this.isLoggedIn = true;
+                            this.startupMessage = 'Consultation hors ligne';
+                            this.authError = '';
+                        }
                         return true;
                     } catch {
                         return false;
@@ -1318,8 +1325,8 @@
                         this.verifierRappels();
                     } catch (error) {
                         console.warn('Actualisation EDT impossible ; affichage de la dernière copie.', error);
-                        this.offlineMode = true;
-                        this.restaurerHorsLigne();
+                        this.offlineMode = !navigator.onLine;
+                        if (!navigator.onLine) this.restaurerHorsLigne();
                     }
                 },
 

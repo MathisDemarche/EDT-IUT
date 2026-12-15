@@ -1046,6 +1046,7 @@ def build_notes_view(report):
             "code": str(code),
             "title": item.get("titre") or item.get("title") or str(code),
             "average": average,
+            "average_source": "calypso" if parse_grade(average) is not None else "estimated",
             "rank": ue_rank,
             "rank_total": ue_rank_total,
             "bonus": raw_bonus,
@@ -1073,6 +1074,8 @@ def build_notes_view(report):
             graded_coefficient = 0.0
             related_ue_codes = set()
             subject_ue_coefficients = {}
+            ue_weighted_points = {}
+            ue_graded_coefficients = {}
             for raw_evaluation in raw_evaluations:
                 evaluation = raw_evaluation if isinstance(raw_evaluation, dict) else {}
                 note = evaluation.get("note") or {}
@@ -1081,18 +1084,23 @@ def build_notes_view(report):
                 value = note.get("value")
                 coefficient = evaluation.get("coef")
                 evaluation_weights = evaluation.get("poids") or {}
+                try:
+                    numeric_coefficient = float(str(coefficient if coefficient not in (None, "") else "1").replace(",", "."))
+                except (TypeError, ValueError):
+                    numeric_coefficient = 1.0
                 if isinstance(evaluation_weights, dict):
                     for raw_ue_code, raw_weight in evaluation_weights.items():
                         weight = parse_grade(raw_weight)
                         ue_code = ue_aliases.get(normalize_alias(raw_ue_code))
                         if ue_code and weight is not None and weight > 0:
                             related_ue_codes.add(ue_code)
-                            subject_ue_coefficients.setdefault(ue_code, str(raw_weight))
+                            ue_coefficient = max(numeric_coefficient, 0) * weight
+                            subject_ue_coefficients[ue_code] = subject_ue_coefficients.get(ue_code, 0.0) + ue_coefficient
+                            grade = parse_grade(value)
+                            if grade is not None and ue_coefficient > 0:
+                                ue_weighted_points[ue_code] = ue_weighted_points.get(ue_code, 0.0) + grade * ue_coefficient
+                                ue_graded_coefficients[ue_code] = ue_graded_coefficients.get(ue_code, 0.0) + ue_coefficient
                 grade = parse_grade(value)
-                try:
-                    numeric_coefficient = float(str(coefficient if coefficient not in (None, "") else "1").replace(",", "."))
-                except (TypeError, ValueError):
-                    numeric_coefficient = 1.0
                 if grade is not None and numeric_coefficient > 0:
                     weighted_points += grade * numeric_coefficient
                     graded_coefficient += numeric_coefficient
@@ -1138,7 +1146,8 @@ def build_notes_view(report):
                 "graded_evaluations_count": sum(1 for evaluation in evaluations if parse_grade(evaluation["value"]) is not None),
                 "evaluations": evaluations,
                 "ue_codes": linked_ue_codes,
-                "ue_coefficients": {ue_code: subject_ue_coefficients[ue_code] for ue_code in linked_ue_codes if ue_code in subject_ue_coefficients},
+                "ue_coefficients": {ue_code: f"{subject_ue_coefficients[ue_code]:g}" for ue_code in linked_ue_codes if subject_ue_coefficients.get(ue_code, 0) > 0},
+                "ue_averages": {ue_code: f"{ue_weighted_points[ue_code] / ue_graded_coefficients[ue_code]:.2f}" for ue_code in linked_ue_codes if ue_graded_coefficients.get(ue_code, 0) > 0},
                 "ue_code": linked_ue_codes[0] if len(linked_ue_codes) == 1 else None,
             }
             subjects.append(subject)
@@ -1147,6 +1156,11 @@ def build_notes_view(report):
                     ue["subjects"].append(subject)
 
     for ue in ues:
+        if parse_grade(ue["average"]) is None:
+            ue["average"] = weighted_average(
+                (subject.get("ue_averages", {}).get(ue["code"]), subject.get("ue_coefficients", {}).get(ue["code"]))
+                for subject in ue["subjects"]
+            )
         ue.pop("_raw", None)
     semester = releve.get("semestre") or {}
     graded_ues = [ue for ue in ues if parse_grade(ue["average"]) is not None]
