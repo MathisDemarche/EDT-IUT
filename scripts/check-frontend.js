@@ -5,6 +5,8 @@ const frontend = path.join(__dirname, '..', 'app', 'frontend');
 const required = [
   'edt_final_satellys_semaine_42.html',
   'index.html',
+  'app.css',
+  'app.js',
   'manifest.json',
   'sw.js',
   'icons/icon-192.svg',
@@ -22,8 +24,10 @@ const html = fs.readFileSync(
   path.join(frontend, 'index.html'),
   'utf8'
 );
+const appJs = fs.readFileSync(path.join(frontend, 'app.js'), 'utf8');
+const appSource = `${html}\n${appJs}`;
 for (const marker of ['manifest.json', 'sw.js', '/api/health', '/api/notes', '/api/absences', '/api/homework', 'Mes notes', 'Matières sans UE indiquée', 'Mes devoirs', 'Ajouter un devoir']) {
-  if (!html.includes(marker)) {
+  if (!appSource.includes(marker)) {
     throw new Error(`Référence frontend manquante : ${marker}`);
   }
 }

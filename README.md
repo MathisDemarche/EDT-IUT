@@ -7,7 +7,11 @@ Application web mobile pour l'emploi du temps, les absences et les notes de l'IU
 ```text
 app/
   backend/proxy.py                 Proxy local Satellys/Calypso et serveur HTTP
-  frontend/                        Frontend Alpine.js + PWA
+  frontend/index.html              Structure HTML et liaisons Alpine.js
+  frontend/app.js                  État et comportements du frontend
+  frontend/app.css                 Thèmes et mises en page
+  frontend/sw.js                   Cache PWA et événements hors ligne
+docs/architecture.md               Découpage actuel et étapes de migration
 tools/generate_schedule.py         Générateur historique de l'interface
 bots/ticket_panel.py               Bot Discord indépendant
 references/                        Snapshots de référence non exécutés
