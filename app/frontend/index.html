@@ -215,7 +215,7 @@
                         <template x-for="cours in coursDuJour()" :key="cours.code_brut">
                             <button @click="ouvrirAjoutDevoirDepuisCours(cours)" class="flex w-full items-center gap-3 border-t border-slate-800/80 py-3 text-left">
                                 <span class="w-20 shrink-0 rounded-xl bg-slate-900 px-2 py-2 text-center text-[10px] font-extrabold text-teal-200" x-text="cours.heure"></span>
-                                <span class="min-w-0 flex-1"><span class="block truncate text-xs font-extrabold text-white" x-text="cours.matiere"></span><span class="mt-1 block truncate text-[10px] text-slate-400" x-text="cours.salle + ' · ' + cours.prof"></span></span>
+                                <span class="min-w-0 flex-1"><span class="block truncate text-xs font-extrabold text-white" x-text="cours.matiere"></span><span class="mt-1 block truncate text-[10px] text-slate-400" x-text="cours.salle"></span></span>
                                 <span x-show="estEvaluationCours(cours)" class="rounded-full bg-amber-400 px-2 py-1 text-[8px] font-black text-slate-950" x-text="libelleEvaluationCours(cours)"></span>
                             </button>
                         </template>
@@ -232,7 +232,7 @@
                         <template x-for="evaluation in evaluationsDuJour()" :key="evaluation.code_brut"><div class="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-slate-950/35 p-3"><div><p class="text-xs font-extrabold text-white" x-text="evaluation.matiere"></p><p class="mt-1 text-[10px] text-slate-300" x-text="evaluation.heure + ' · ' + evaluation.salle"></p></div><span class="rounded-lg bg-amber-400 px-2 py-1 text-[8px] font-black text-slate-950" x-text="libelleEvaluationCours(evaluation)"></span></div></template>
                     </section>
 
-                    <button @click="ouvrirAjoutDevoir()" :disabled="offlineMode" class="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-teal-500 px-4 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-teal-500/20 disabled:opacity-50" x-text="offlineMode ? 'Consultation hors ligne · ajout indisponible' : '＋ Ajouter un devoir rapidement'"></button>
+                    <button @click="ouvrirAjoutDevoir()" :disabled="offlineMode" class="flex min-h-12 min-w-0 w-full items-center justify-center gap-2 rounded-2xl bg-teal-500 px-4 py-3 text-center text-sm font-extrabold text-slate-950 shadow-lg transition-shadow disabled:opacity-50" x-text="offlineMode ? 'Consultation hors ligne · ajout indisponible' : '＋ Ajouter un devoir rapidement'"></button>
                 </div>
                 
                 <!-- VUE COURS -->
@@ -279,13 +279,13 @@
                         <div @click="ouvrirAjoutDevoirDepuisCours(c)" @keydown.enter.prevent="ouvrirAjoutDevoirDepuisCours(c)" role="button" tabindex="0" title="Ajouter un devoir pour ce cours"
                              class="cursor-pointer rounded-2xl p-4 flex flex-col justify-between shadow-lg transition-transform hover:scale-[1.01] focus:outline-none focus:ring-2 focus:ring-teal-300 relative overflow-hidden"
                              :class="[
-                                c.type === 'Autonomie' ? 'bg-gradient-to-r from-[#00b4d8] to-teal-500 text-slate-950 font-semibold' : 'bg-appcard border text-white',
+                                c.type === 'Autonomie' ? 'border-violet-400/40 bg-gradient-to-br from-violet-950 via-slate-900 to-appcard text-white font-semibold' : 'bg-appcard border text-white',
                                 estEvaluationCours(c) ? 'border-amber-400/70 ring-1 ring-amber-400/30' : (c.isLive ? 'border-teal-400 ring-2 ring-teal-400/50' : 'border-slate-800')
                              ]">
                             
                             <div class="flex justify-between items-center mb-2">
                                 <div class="flex items-center gap-2">
-                                    <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-black/20 text-teal-300 backdrop-blur-sm" x-text="c.heure"></span>
+                                    <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-black/35 text-white backdrop-blur-sm" x-text="c.heure"></span>
                                     <template x-if="c.isLive">
                                         <span class="bg-red-500 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full animate-pulse tracking-wider">EN COURS 🔴</span>
                                     </template>
@@ -299,12 +299,7 @@
                             <div class="text-base font-bold leading-snug my-1" x-text="c.matiere"></div>
 
                             <div class="flex justify-between items-center mt-3 pt-3 border-t border-white/10 text-xs">
-                                <div class="flex items-center gap-1.5 font-medium opacity-90">
-                                    <span>📍</span> <span x-text="c.salle"></span>
-                                </div>
-                                <div class="flex items-center gap-1.5 font-medium opacity-90">
-                                    <span>👤</span> <span x-text="c.prof"></span>
-                                </div>
+                                <div class="flex min-w-0 items-center gap-1.5 font-medium opacity-90"><span>📍</span><span class="break-words" x-text="c.salle"></span></div>
                             </div>
                             <p class="mt-3 text-[10px] font-semibold opacity-60">Touchez le cours pour ajouter un devoir</p>
                             <p x-show="raisonEvaluationCours(c)" class="mt-1 text-[10px] font-semibold text-amber-200/90" x-text="raisonEvaluationCours(c)"></p>
@@ -387,25 +382,26 @@
                         <span class="h-2 w-2 rounded-full bg-red-400"></span>
                         <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Historique récent</h3>
                     </div>
-                    <template x-for="(absence, index) in absences" :key="absenceKey(absence, index)">
+                    <template x-for="(absence, index) in absencesTriees()" :key="absenceKey(absence, index)">
                         <div class="relative overflow-hidden rounded-3xl border border-slate-800 bg-appcard p-4 shadow-lg">
+                            <p x-show="index === 0 || absencesTriees()[index - 1].justifiee !== absence.justifiee" class="mb-3 text-[11px] font-extrabold uppercase tracking-wider" :class="absence.justifiee ? 'text-emerald-300' : 'text-red-300'" x-text="absence.justifiee ? 'Justifiées' : 'À justifier'"></p>
                             <div class="absolute left-0 top-0 h-full w-1" :class="absence.justifiee ? 'bg-teal-400' : 'bg-red-400'"></div>
-                            <div class="ml-2 flex items-start justify-between gap-3">
-                                <div>
+                            <div class="ml-2 flex min-w-0 items-start justify-between gap-3">
+                                <div class="min-w-0">
                                     <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Absence signalée</p>
-                                    <div class="mt-1 text-sm font-extrabold capitalize text-white" x-text="formatAbsenceDate(absence)"></div>
+                                    <div class="mt-1 break-words text-sm font-extrabold capitalize text-white" x-text="formatAbsenceDate(absence)"></div>
                                 </div>
                                 <span class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold"
                                     :class="absence.justifiee ? 'bg-teal-500/20 text-teal-300' : 'bg-red-500/20 text-red-300'"
                                     x-text="absence.justifiee ? 'Justifiée' : 'Non justifiée'"></span>
                             </div>
-                            <div class="ml-2 mt-3 flex items-center gap-2 border-t border-slate-800 pt-3 text-xs text-slate-400">
+                            <div class="ml-2 mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3 text-xs text-slate-400">
                                 <span class="text-base">🕘</span>
                                 <span x-text="formatAbsenceTime(absence)"></span>
                                 <span class="text-slate-700">•</span>
                                 <span x-text="absence.duree || 'Durée inconnue'"></span>
                             </div>
-                            <div x-show="absence.ue || absence.cours || absence.module || absence.type_cours || absence.enseignant" class="ml-2 mt-3 grid grid-cols-2 gap-2">
+                            <div x-show="absence.ue || absence.cours || absence.module || absence.type_cours" class="ml-2 mt-3 grid min-w-0 grid-cols-2 gap-2">
                                 <div x-show="absence.ue" class="col-span-2 rounded-xl border border-indigo-500/20 bg-indigo-500/10 px-3 py-2">
                                     <p class="text-[9px] font-bold uppercase tracking-wider text-indigo-300">Unité d'enseignement</p>
                                     <p class="mt-1 text-xs font-bold text-indigo-100" x-text="absence.ue"></p>
@@ -421,10 +417,6 @@
                                 <div x-show="absence.type_cours" class="rounded-xl bg-slate-900/70 px-3 py-2">
                                     <p class="text-[9px] font-bold uppercase tracking-wider text-slate-600">Type</p>
                                     <p class="mt-1 text-xs font-bold text-slate-300" x-text="absence.type_cours"></p>
-                                </div>
-                                <div x-show="absence.enseignant" class="col-span-2 flex items-center gap-2 rounded-xl bg-slate-900/70 px-3 py-2 text-xs text-slate-400">
-                                    <span>👤</span>
-                                    <span x-text="absence.enseignant"></span>
                                 </div>
                             </div>
                             <div x-show="absence.motif" class="ml-2 mt-2 rounded-xl bg-slate-900/60 px-3 py-2 text-xs text-slate-400" x-text="absence.motif"></div>
@@ -1901,6 +1893,10 @@
                     return this.absences.filter(absence => !absence.justifiee).length;
                 },
 
+                absencesTriees() {
+                    return [...this.absences].sort((a, b) => Number(Boolean(a.justifiee)) - Number(Boolean(b.justifiee)) || String(b.debut || '').localeCompare(String(a.debut || '')));
+                },
+
                 nombreUesConcernees() {
                     return new Set(this.absences
                         .map(absence => String(absence.ue || '').trim())
@@ -2107,7 +2103,6 @@
                                 : /\bTP\b/i.test(summary) ? 'TP'
                                 : /\bTD\b/i.test(summary) ? 'TD' : 'CM',
                             salle: description.Salle || event.location || 'IUT',
-                            prof: description.Prof || 'Équipe pédagogique',
                             heure: `${startTime} - ${endTime}`,
                             heure_tri: startTime,
                             date: this.dateDansFuseau(start, 'Europe/Paris'),
@@ -2216,8 +2211,6 @@
                         : text.includes('TD') ? 'TD' : 'CM';
                     const roomMatch = text.match(/Salle\(s\)\s*(?:\|\s*)*([A-Z0-9-]+)/);
                     const roomAlt = text.match(/\b(C\d{3}|D\d{3}[A-Z]*|D\d{3}(?:-Bis)?)\b/);
-                    const profMatch = text.match(/Enseignant\(s\)\s*(?:\|\s*)*([A-Za-z]+)/);
-                    const profAlt = text.match(/\b(JMBo|EmMo|CMa|RCh|PCr|CAla|EDu|CeLa|IMo|FAB)\b/);
                     const modules = {
                         SYS1: "Systèmes d'exploitation", DEV1: 'Initiation au développement',
                         BD1: 'Introduction aux bases de données', WEB1: "Développement d'interfaces web",
@@ -2230,7 +2223,6 @@
                     if (subject === 'Cours Informatique' && text.includes('DS DEV1')) subject = 'Devoir sur table - Initiation au développement';
                     return {
                         matiere: subject, type, salle: (roomMatch?.[1] || roomAlt?.[1] || 'IUT').replace('---', '').trim(),
-                        prof: (profMatch?.[1] || profAlt?.[1] || 'Équipe pédagogique').replace('---', '').trim(),
                         heure: `${start} - ${end}`, heure_tri: start, code_brut: text.slice(0, 40)
                     };
                 }
