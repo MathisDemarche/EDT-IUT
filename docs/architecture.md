@@ -19,7 +19,9 @@ routes, DOM, API payloads, and deployment entry point intact:
 
 The next backend slice has also begun: GPU absence and iCalendar parsing now
 lives in `app/backend/gpu_parsers.py`; the HTTP handler imports those functions
-and keeps its existing API responses.
+and keeps its existing API responses. Calypso authentication and HTTP calls now
+live in `app/backend/calypso_client.py`; grade normalization and report shaping
+live in `app/backend/grades.py`.
 
 ## Target shape
 
@@ -56,11 +58,11 @@ app/
 2. **Split frontend behavior by feature.** Extract settings/theme, schedule,
    homework, and notes in small modules. Keep a single Alpine app state until
    feature boundaries are clear.
-3. **Split backend pure parsing first.** In progress: absence and iCalendar
-   parsing are extracted. Next, move grade and schedule parsing while keeping
-   the HTTP handler and response contracts stable.
-4. **Separate external integrations and storage.** Give GPU, Calypso, and
-   persistence explicit interfaces, then make the route handler compose them.
+3. **Split backend parsing and Calypso.** In progress: absence/iCalendar
+   parsing, note normalization, and Calypso calls are extracted. Next, move
+   schedule parsing while keeping the HTTP handler and response contracts stable.
+4. **Separate GPU integration and storage.** Give GPU and persistence explicit
+   interfaces, then make the route handler compose them.
 5. **Update deployment and remove compatibility code.** Change the service
    entry point only after local startup and the deployment health check use the
    new modules successfully.
