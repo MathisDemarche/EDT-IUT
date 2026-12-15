@@ -1059,6 +1059,7 @@ def build_notes_view(report):
             weighted_points = 0.0
             graded_coefficient = 0.0
             related_ue_codes = set()
+            subject_ue_coefficients = {}
             for raw_evaluation in raw_evaluations:
                 evaluation = raw_evaluation if isinstance(raw_evaluation, dict) else {}
                 note = evaluation.get("note") or {}
@@ -1073,6 +1074,7 @@ def build_notes_view(report):
                         ue_code = ue_aliases.get(normalize_alias(raw_ue_code))
                         if ue_code and weight is not None and weight > 0:
                             related_ue_codes.add(ue_code)
+                            subject_ue_coefficients.setdefault(ue_code, str(raw_weight))
                 grade = parse_grade(value)
                 try:
                     numeric_coefficient = float(str(coefficient if coefficient not in (None, "") else "1").replace(",", "."))
@@ -1123,6 +1125,7 @@ def build_notes_view(report):
                 "graded_evaluations_count": sum(1 for evaluation in evaluations if parse_grade(evaluation["value"]) is not None),
                 "evaluations": evaluations,
                 "ue_codes": linked_ue_codes,
+                "ue_coefficients": {ue_code: subject_ue_coefficients[ue_code] for ue_code in linked_ue_codes if ue_code in subject_ue_coefficients},
                 "ue_code": linked_ue_codes[0] if len(linked_ue_codes) == 1 else None,
             }
             subjects.append(subject)

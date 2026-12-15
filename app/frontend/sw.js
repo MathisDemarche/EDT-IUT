@@ -1,4 +1,4 @@
-const CACHE_NAME = 'satellys-shell-v22';
+const CACHE_NAME = 'satellys-shell-v23';
 const SHELL = [
   './index.html',
   './styles.css',
