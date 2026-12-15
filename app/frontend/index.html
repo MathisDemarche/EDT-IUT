@@ -181,7 +181,7 @@
                             </div>
                             <button @click="synchroniserEdt()" :disabled="loading || !navigator.onLine" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-700 bg-slate-900/70 text-lg text-teal-300 disabled:opacity-40" title="Actualiser l’emploi du temps" aria-label="Actualiser l’emploi du temps">↻</button>
                         </div>
-                        <div class="mt-4 grid grid-cols-3 gap-2">
+                            <div x-show="dayOptions.stats" class="mt-4 grid grid-cols-3 gap-2">
                             <button @click="activeTab = 'cours'" class="rounded-2xl bg-slate-900/70 p-3 text-left">
                                 <span class="text-lg">📚</span><p class="mt-1 text-lg font-black text-white" x-text="coursDuJour().length"></p><p class="text-[9px] font-bold uppercase text-slate-400">Cours</p>
                             </button>
@@ -194,7 +194,7 @@
                         </div>
                     </section>
 
-                    <section x-show="edtChanges.length" class="rounded-3xl border border-amber-400/30 bg-amber-400/10 p-4">
+                    <section x-show="dayOptions.changes && edtChanges.length" class="rounded-3xl border border-amber-400/30 bg-amber-400/10 p-4">
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="text-sm font-extrabold text-amber-100">Changements d’emploi du temps</h3>
                             <button @click="effacerChangementsEdt()" class="rounded-lg px-2 py-1 text-[10px] font-bold text-amber-200/70">Effacer</button>
@@ -214,7 +214,7 @@
                         </div>
                         <template x-for="(cours, index) in coursDuJour()" :key="cours.code_brut">
                             <div>
-                                <div x-show="pauseEntre(coursDuJour()[index - 1], cours)" class="my-2 ml-[4.5rem] flex items-center gap-2 rounded-xl bg-slate-900/60 px-3 py-2 text-[10px] font-semibold text-slate-400"><span>☕</span><span x-text="pauseEntre(coursDuJour()[index - 1], cours)"></span></div>
+                                <div x-show="dayOptions.breaks && pauseEntre(coursDuJour()[index - 1], cours)" class="my-2 ml-[4.5rem] flex items-center gap-2 rounded-xl bg-slate-900/60 px-3 py-2 text-[10px] font-semibold text-slate-400"><span>☕</span><span x-text="pauseEntre(coursDuJour()[index - 1], cours)"></span></div>
                                 <div class="flex items-stretch gap-3 border-t border-slate-800/80 py-3" :class="statutCours(cours) === 'en cours' ? 'rounded-xl border border-teal-400/40 bg-teal-400/5 px-2' : ''">
                                     <div class="flex w-16 shrink-0 flex-col items-center"><span class="rounded-xl bg-slate-900 px-2 py-2 text-center text-[10px] font-extrabold text-teal-200" x-text="heureDebutCours(cours)"></span><span class="my-1 w-px flex-1 bg-slate-700"></span><span class="text-[9px] text-slate-500" x-text="heureFinCours(cours)"></span></div>
                                     <div class="min-w-0 flex-1 py-1"><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold text-white" x-text="cours.matiere"></span><span x-show="statutCours(cours) !== 'à venir'" class="rounded-full bg-teal-400/15 px-2 py-0.5 text-[9px] font-bold text-teal-200" x-text="statutCours(cours) === 'en cours' ? 'En cours' : 'Terminé'"></span><span x-show="estEvaluationCours(cours)" class="rounded-full bg-amber-400 px-2 py-0.5 text-[8px] font-black text-slate-950" x-text="libelleEvaluationCours(cours)"></span></div><p class="mt-1 break-words text-[10px] text-slate-400" x-text="cours.type === 'Autonomie' || !cours.prof ? cours.salle : cours.salle + ' · ' + cours.prof"></p></div>
@@ -224,7 +224,7 @@
                         <div x-show="!coursDuJour().length" class="rounded-2xl bg-slate-900/60 p-4 text-center"><p class="text-xs font-bold text-white">Journée libre 🎉</p><p class="mt-1 text-[10px] text-slate-400" x-text="prochainCoursResume()"></p><button @click="ouvrirVueCoursJour()" class="mt-3 rounded-xl bg-teal-400/10 px-3 py-2 text-[10px] font-bold text-teal-300">Consulter l’EDT</button></div>
                     </section>
 
-                    <section x-show="devoirsDuJour().length" class="rounded-3xl border border-slate-800 bg-appcard p-4 shadow-lg">
+                    <section x-show="dayOptions.homework && devoirsDuJour().length" class="rounded-3xl border border-slate-800 bg-appcard p-4 shadow-lg">
                         <div class="mb-3 flex items-center justify-between"><div><p class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-amber-200">À ne pas oublier</p><h3 class="mt-1 text-base font-extrabold text-white">Aujourd’hui et demain</h3></div><button @click="activeTab = 'devoirs'" class="text-[10px] font-bold text-teal-300">Tous les devoirs →</button></div>
                         <template x-for="devoir in devoirsDuJour()" :key="devoir.id"><div class="flex items-center gap-3 border-t border-slate-800/80 py-3"><span class="text-lg">📌</span><span class="min-w-0 flex-1"><span class="block truncate text-xs font-bold text-white" x-text="devoir.title"></span><span class="mt-1 block text-[10px] text-slate-400" x-text="devoir.course || 'Sans matière'"></span></span></div></template>
                     </section>
@@ -444,10 +444,7 @@
                             </select>
                         </label>
                         <p x-show="notesReport?.date" class="-mt-2 px-1 text-[10px] text-slate-500" x-text="'Date du relevé : ' + notesReport.date"></p>
-                        <div class="grid grid-cols-2 gap-3">
-                            <article class="rounded-3xl border border-teal-500/25 bg-gradient-to-br from-teal-500/15 to-appcard p-4 shadow-lg"><p class="text-[10px] font-bold uppercase tracking-wider text-teal-300">Moyenne officielle</p><p class="mt-2 text-3xl font-extrabold text-white" x-text="formatNote(notesReport?.official_average)"></p><p class="mt-1 text-[10px] text-slate-400">Publiée par Calypso</p></article>
-                            <article class="rounded-3xl border border-slate-800 bg-appcard p-4 shadow-lg"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Estimation Satellys</p><p class="mt-2 text-3xl font-extrabold text-white" x-text="formatNote(notesReport?.estimated_average)"></p><p class="mt-1 text-[10px] leading-relaxed text-slate-500">Indicative, pondérée par les ECTS quand ils sont fournis</p></article>
-                        </div>
+                        <article class="rounded-3xl border border-teal-500/25 bg-gradient-to-br from-teal-500/15 to-appcard p-4 shadow-lg"><p class="text-[10px] font-bold uppercase tracking-wider text-teal-300">Moyenne officielle</p><p class="mt-2 text-3xl font-extrabold text-white" x-text="formatNote(notesReport?.official_average)"></p><p class="mt-1 text-[10px] text-slate-400">Publiée par Calypso</p></article>
                         <div class="grid grid-cols-2 gap-3">
                             <article class="rounded-2xl border border-slate-800 bg-appcard p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Crédits ECTS</p><p class="mt-2 text-xl font-extrabold text-white" x-text="notesReport?.ects_acquired == null ? '—' : notesReport.ects_acquired + ' / ' + (notesReport.ects_total ?? '—')"></p><div x-show="Number(notesReport?.ects_total) > 0" class="mt-2 h-2 overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-teal-400" :style="{width: Math.min(100, (Number(notesReport.ects_acquired || 0) / Number(notesReport.ects_total)) * 100) + '%'}"></div></div></article>
                             <article class="rounded-2xl border border-slate-800 bg-appcard p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rang de promotion</p><p class="mt-2 text-xl font-extrabold text-white" x-text="notesReport?.rank ? notesReport.rank + (notesReport.rank_total ? ' / ' + notesReport.rank_total : '') : '—'"></p></article>
@@ -459,13 +456,13 @@
                         </div>
 
                         <section class="rounded-3xl border border-slate-800 bg-appcard p-4">
-                            <div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-white">Matières et évaluations</h3><p class="mt-1 text-[10px] text-slate-500" x-text="(notesReport?.subjects?.length || 0) + ' matières · ' + (notesReport?.evaluations_count || 0) + ' évaluations'"></p></div><div class="flex shrink-0 gap-1"><button @click="toggleNotesAccordions(true)" class="rounded-lg px-2 py-2 text-[10px] font-bold text-teal-300">Tout ouvrir</button><button @click="toggleNotesAccordions(false)" class="rounded-lg px-2 py-2 text-[10px] font-bold text-slate-400">Replier</button></div></div>
+                            <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-white">Notes du semestre</h3><p class="mt-1 text-[10px] text-slate-500" x-text="(notesReport?.subjects?.length || 0) + ' matières · ' + (notesReport?.evaluations_count || 0) + ' évaluations'"></p></div><div class="flex gap-1"><button @click="notesView='ue'; localStorage.setItem('satellys.notes.view','ue')" :class="notesView==='ue' ? 'bg-indigo-500/20 text-indigo-200' : 'text-slate-400'" class="rounded-lg px-2 py-2 text-[10px] font-bold">Par UE</button><button @click="notesView='subjects'; localStorage.setItem('satellys.notes.view','subjects')" :class="notesView==='subjects' ? 'bg-teal-500/20 text-teal-200' : 'text-slate-400'" class="rounded-lg px-2 py-2 text-[10px] font-bold">Matières</button></div></div>
                             <input x-model.debounce.150ms="notesSearch" type="search" placeholder="Rechercher une matière ou une UE" class="mt-3 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-white">
                             <div class="mt-2 flex gap-2 overflow-x-auto pb-1"><template x-for="filter in [{id:'all',label:'Tout'}, {id:'below10',label:'Sous 10'}, {id:'missing',label:'Sans moyenne'}]" :key="filter.id"><button @click="notesFilter = filter.id" :class="notesFilter === filter.id ? 'bg-teal-500 text-slate-950' : 'border border-slate-700 text-slate-400'" class="shrink-0 rounded-full px-3 py-2 text-[10px] font-bold" x-text="filter.label"></button></template></div>
-                            <div class="mt-3 flex flex-col gap-3">
+                            <div x-show="notesView==='ue'" class="mt-3 flex flex-col gap-3">
                                 <template x-for="ue in notesUesFiltered()" :key="ue.code">
                                     <details data-note-accordion class="overflow-hidden rounded-2xl border border-indigo-500/25 bg-indigo-500/5">
-                                        <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-3.5"><div class="min-w-0"><p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300" x-text="ue.code"></p><p class="mt-1 truncate text-xs font-extrabold text-white" x-text="ue.title"></p><p class="mt-1 text-[10px] text-slate-500" x-text="ue.subjects.length + ' matière(s) · ' + (ue.ects == null ? 'ECTS inconnus' : ue.ects + ' / ' + (ue.ects_total ?? '—') + ' ECTS')"></p></div><div class="flex shrink-0 items-center gap-2"><span class="text-sm font-extrabold" :class="ue.average == null ? 'text-slate-400' : Number(String(ue.average).replace(',', '.')) < 10 ? 'text-red-400' : 'text-emerald-400'" x-text="formatNote(ue.average)"></span><span class="text-slate-500">⌄</span></div></summary>
+                                        <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-3.5"><div class="min-w-0"><p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300" x-text="ue.code"></p><p class="mt-1 truncate text-xs font-extrabold text-white" x-text="ue.title"></p><p class="mt-1 text-[10px] text-slate-500" x-text="ue.subjects.length + ' matière(s) · coeff. ' + (ue.coefficient ?? 'non indiqué') + ' · ' + (ue.ects == null ? 'ECTS inconnus' : ue.ects + ' / ' + (ue.ects_total ?? '—') + ' ECTS')"></p></div><div class="flex shrink-0 items-center gap-2"><span class="text-sm font-extrabold" :class="ue.average == null ? 'text-slate-400' : Number(String(ue.average).replace(',', '.')) < 10 ? 'text-red-400' : 'text-emerald-400'" x-text="formatNote(ue.average)"></span><span class="text-slate-500">⌄</span></div></summary>
                                         <div class="border-t border-slate-800 p-3">
                                             <template x-for="subject in ue.subjects" :key="subject.code">
                                                 <article class="mb-2 overflow-hidden rounded-xl border border-slate-800 bg-appcard"><details data-note-accordion>
@@ -482,6 +479,15 @@
                                     <div class="mt-3 flex flex-col gap-2"><template x-for="subject in notesUnassignedSubjects()" :key="subject.code"><article class="overflow-hidden rounded-xl border border-slate-800 bg-appcard"><details data-note-accordion><summary class="flex cursor-pointer list-none items-center justify-between gap-2 p-3"><div class="min-w-0"><p class="text-[9px] font-extrabold text-teal-400" x-text="subject.code"></p><p class="mt-1 text-xs font-bold text-white" x-text="subject.title"></p></div><span class="shrink-0 text-sm font-extrabold" :class="subject.average == null ? 'text-slate-400' : Number(String(subject.average).replace(',', '.')) < 10 ? 'text-red-400' : 'text-emerald-400'" x-text="formatNote(subject.average)"></span></summary><div class="border-t border-slate-800 px-3 py-2"><template x-for="(evaluation, index) in subject.evaluations" :key="subject.code + '-unassigned-' + index"><div class="flex items-start justify-between gap-3 border-t border-slate-800 py-2.5"><div><p class="text-[10px] font-bold text-slate-200" x-text="evaluation.description"></p><p class="mt-1 text-[9px] text-slate-500" x-text="[evaluation.date, evaluation.coefficient !== null && evaluation.coefficient !== '' ? 'coef. ' + evaluation.coefficient : 'coef. non indiqué'].filter(Boolean).join(' · ')"></p></div><span class="shrink-0 text-[10px] font-extrabold" :class="evaluation.value == null || evaluation.value === '' || evaluation.value === '~' || !Number.isFinite(Number(String(evaluation.value).replace(',', '.'))) ? 'text-amber-300' : Number(String(evaluation.value).replace(',', '.')) < 10 ? 'text-red-300' : 'text-emerald-300'" x-text="formatNote(evaluation.value)"></span></div></template></div></details></article></template></div>
                                 </section>
                                 <p x-show="notesUesFiltered().length === 0 && notesUnassignedSubjects().length === 0" class="rounded-xl bg-slate-800/40 p-5 text-center text-xs text-slate-400">Aucune matière ne correspond à ce filtre.</p>
+                            </div>
+                            <div x-show="notesView === 'subjects'" class="mt-3 flex flex-col gap-2">
+                                <template x-for="subject in notesSubjectsFiltered()" :key="'flat-' + subject.code">
+                                    <details class="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
+                                        <summary class="flex cursor-pointer list-none items-center justify-between gap-3"><div class="min-w-0"><p class="text-[9px] font-bold text-teal-300" x-text="subject.code + ' · ' + subject.category"></p><p class="mt-1 text-xs font-bold text-white" x-text="subject.title"></p><p class="mt-1 text-[9px] text-slate-500" x-text="subject.ue_codes?.length ? subject.ue_codes.join(', ') : 'UE non indiquée'"></p></div><strong class="shrink-0 text-sm text-white" x-text="formatNote(subject.average)"></strong></summary>
+                                        <div class="mt-2 border-t border-slate-800 pt-2"><template x-for="(ev, ix) in subject.evaluations" :key="subject.code + '-flat-' + ix"><div class="flex items-start justify-between gap-3 border-t border-slate-800 py-2"><div class="min-w-0"><p class="text-[10px] text-slate-200" x-text="ev.description"></p><p class="mt-1 text-[9px] text-slate-500" x-text="[ev.date, ev.coefficient ? 'coef. ' + ev.coefficient : 'coef. non indiqué'].filter(Boolean).join(' · ')"></p></div><span class="shrink-0 text-[10px] font-bold text-slate-200" x-text="formatNote(ev.value)"></span></div></template></div>
+                                    </details>
+                                </template>
+                                <p x-show="notesSubjectsFiltered().length === 0" class="rounded-xl bg-slate-800/40 p-5 text-center text-xs text-slate-400">Aucune matière pour ce filtre.</p>
                             </div>
                         </section>
 
@@ -604,6 +610,14 @@
                             </div>
                             <p x-show="notificationsPermission === 'denied'" class="mt-2 text-[10px] text-amber-200">Les notifications sont bloquées dans les réglages du navigateur.</p>
                             <p class="mt-2 text-[10px] text-slate-500">Les alertes locales fonctionnent lorsque Satellys est ouvert ou installé comme application.</p>
+                        </div>
+                        <div class="mt-5 border-t border-slate-800 pt-4"><h3 class="text-xs font-extrabold text-white">Ma journée</h3><p class="mt-1 text-[10px] text-slate-500">Choisis les éléments affichés dans le résumé.</p>
+                            <div class="mt-3 grid gap-2 text-xs text-slate-300">
+                                <label class="flex items-center justify-between gap-3"><span>Compteurs du jour</span><input type="checkbox" x-model="dayOptions.stats" @change="sauverOptionsJour()" class="accent-teal-400"></label>
+                                <label class="flex items-center justify-between gap-3"><span>Changements d’emploi du temps</span><input type="checkbox" x-model="dayOptions.changes" @change="sauverOptionsJour()" class="accent-teal-400"></label>
+                                <label class="flex items-center justify-between gap-3"><span>Pauses entre les cours</span><input type="checkbox" x-model="dayOptions.breaks" @change="sauverOptionsJour()" class="accent-teal-400"></label>
+                                <label class="flex items-center justify-between gap-3"><span>Devoirs proches</span><input type="checkbox" x-model="dayOptions.homework" @change="sauverOptionsJour()" class="accent-teal-400"></label>
+                            </div>
                         </div>
                     </section>
 
@@ -804,6 +818,8 @@
                 notesSelectedSemesterId: localStorage.getItem('satellys.notes.semester') || '',
                 notesSearch: '',
                 notesFilter: 'all',
+                notesView: localStorage.getItem('satellys.notes.view') || 'ue',
+                dayOptions: (() => { try { return { stats: true, changes: true, breaks: true, homework: true, ...(JSON.parse(localStorage.getItem('satellys.day.options') || '{}')) }; } catch { return { stats: true, changes: true, breaks: true, homework: true }; } })(),
                 notesTargetSubjectCode: '',
                 notesTargetAverage: '10',
                 notesNextCoefficient: '1',
@@ -940,6 +956,8 @@
                     lundi.setUTCDate(lundi.getUTCDate() - ((lundi.getUTCDay() + 6) % 7) + (this.semaine - 1 + delta) * 7);
                     return { annee: anneeSemaineIso(lundi), semaine: semaineIso(lundi) };
                 },
+
+                sauverOptionsJour() { localStorage.setItem('satellys.day.options', JSON.stringify(this.dayOptions)); },
 
                 appliquerTheme(mode, persist = true) {
                     this.themeMode = mode === 'light' ? 'light' : 'dark';

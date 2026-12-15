@@ -1037,6 +1037,7 @@ def build_notes_view(report):
             "code": str(code),
             "title": item.get("titre") or item.get("title") or str(code),
             "average": average,
+            "coefficient": next((item.get(key) for key in ("coefficient", "coef", "poids") if isinstance(item.get(key), (int, float, str)) and item.get(key) not in (None, "")), None),
             "ects": ects.get("acquis", ects.get("acquired")),
             "ects_total": ects.get("total"),
             "subjects": [],
