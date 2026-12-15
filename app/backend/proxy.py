@@ -1033,10 +1033,23 @@ def build_notes_view(report):
             ects = {}
         raw_average = item.get("moyenne")
         average = raw_average.get("value") if isinstance(raw_average, dict) else raw_average
+        raw_rank = item.get("rang") or item.get("rank") or {}
+        ue_rank = raw_rank.get("value") if isinstance(raw_rank, dict) else raw_rank
+        ue_rank_total = raw_rank.get("total") if isinstance(raw_rank, dict) else None
+        raw_bonus = item.get("bonus") or item.get("bonus_malus") or 0
+        raw_malus = item.get("malus") or 0
+        if isinstance(raw_bonus, dict):
+            raw_bonus = raw_bonus.get("value", raw_bonus.get("bonus", 0))
+        if isinstance(raw_malus, dict):
+            raw_malus = raw_malus.get("value", raw_malus.get("malus", 0))
         ues.append({
             "code": str(code),
             "title": item.get("titre") or item.get("title") or str(code),
             "average": average,
+            "rank": ue_rank,
+            "rank_total": ue_rank_total,
+            "bonus": raw_bonus,
+            "malus": raw_malus,
             "coefficient": next((item.get(key) for key in ("coefficient", "coef", "poids") if isinstance(item.get(key), (int, float, str)) and item.get(key) not in (None, "")), None),
             "ects": ects.get("acquis", ects.get("acquired")),
             "ects_total": ects.get("total"),
