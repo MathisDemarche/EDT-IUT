@@ -22,29 +22,28 @@ from cryptography.fernet import Fernet, InvalidToken
 
 if __package__:
     from .calypso_client import get_notes
-    from .gpu_parsers import parse_absences, parse_ical
+    from .gpu_parsers import parse_absences
+    from .schedule_service import get_schedule
 else:
     from calypso_client import get_notes
-    from gpu_parsers import parse_absences, parse_ical
+    from gpu_parsers import parse_absences
+    from schedule_service import get_schedule
 
 
 BASE_URL = "https://www.gpu-lr.fr/"
 LOGIN_URL = BASE_URL + "sat/index.php"
 POST_URL = BASE_URL + "sat/index.php?page_param=accueilsatellys.php"
 EDT_URL = BASE_URL + "gpu/index.php"
-ICAL_URL = BASE_URL + "gpu/gpu2vcs.php"
 SESSION_TTL = 600
 BROWSER_SESSION_TTL = 30 * 24 * 60 * 60
 BROWSER_SESSION_COOKIE = "__Host-satellys_session"
 MAX_BROWSER_SESSIONS = 2048
 PARIS_TIME = ZoneInfo("Europe/Paris")
-SCHEDULE_TTL = 300
 ABSENCE_TTL = 300
 NOTES_TTL = 300
 MAX_REQUEST_BYTES = 1024 * 1024
 ABSENCE_SCHEMA_VERSION = 2
 session_cache = {}
-schedule_cache = {}
 absence_cache = {}
 notes_cache = {}
 session_cache_lock = threading.Lock()
@@ -655,29 +654,15 @@ class SatellysHandler(SimpleHTTPRequestHandler):
 
             session, session_lock, gpu_profile = get_session(student_number, password)
             self._save_browser_session(student_number, password, gpu_profile=gpu_profile)
-            password_fingerprint = hashlib.sha256(password.encode("utf-8")).digest()
-            schedule_key = (student_number, password_fingerprint, year, week)
-            now = time.monotonic()
-            with session_cache_lock:
-                cached_schedule = schedule_cache.get(schedule_key)
-                if cached_schedule and now - cached_schedule[0] < SCHEDULE_TTL and not force_refresh:
-                    self.send_json(200, {"events": cached_schedule[1], "profile": gpu_profile})
-                    return
-
-            with session_lock:
-                calendar = session.get(
-                    ICAL_URL,
-                    params={
-                        "semaine": week,
-                        "prof_etu": "ETU",
-                        "etudiant": student_number,
-                    },
-                    timeout=(5, 10),
-                )
-                calendar.raise_for_status()
-
-            events = parse_ical(calendar.content)
-            cache_put(schedule_cache, schedule_key, events, SCHEDULE_TTL)
+            events = get_schedule(
+                session,
+                session_lock,
+                student_number,
+                password,
+                year,
+                week,
+                force_refresh,
+            )
             self.send_json(200, {"events": events, "profile": gpu_profile})
         except (KeyError, ValueError, json.JSONDecodeError, requests.RequestException, RuntimeError) as error:
             self.send_json(400, {"error": str(error)})

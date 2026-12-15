@@ -17,11 +17,12 @@ routes, DOM, API payloads, and deployment entry point intact:
 - `app/frontend/styles.css`: generated Tailwind utilities.
 - `app/frontend/sw.js`: offline shell and static asset cache.
 
-The next backend slice has also begun: GPU absence and iCalendar parsing now
-lives in `app/backend/gpu_parsers.py`; the HTTP handler imports those functions
-and keeps its existing API responses. Calypso authentication and HTTP calls now
-live in `app/backend/calypso_client.py`; grade normalization and report shaping
-live in `app/backend/grades.py`.
+The backend is being split incrementally: GPU absence and iCalendar parsing
+live in `app/backend/gpu_parsers.py`; Calypso authentication and HTTP calls live
+in `app/backend/calypso_client.py`; grade normalization and report shaping live
+in `app/backend/grades.py`; and GPU calendar retrieval with its short-lived
+cache lives in `app/backend/schedule_service.py`. The HTTP handler keeps the
+existing API responses while these boundaries are introduced.
 
 ## Target shape
 
@@ -58,11 +59,12 @@ app/
 2. **Split frontend behavior by feature.** Extract settings/theme, schedule,
    homework, and notes in small modules. Keep a single Alpine app state until
    feature boundaries are clear.
-3. **Split backend parsing and Calypso.** In progress: absence/iCalendar
-   parsing, note normalization, and Calypso calls are extracted. Next, move
-   schedule parsing while keeping the HTTP handler and response contracts stable.
-4. **Separate GPU integration and storage.** Give GPU and persistence explicit
-   interfaces, then make the route handler compose them.
+3. **Split backend parsing and Calypso.** Done: absence/iCalendar parsing,
+   note normalization, and Calypso calls are extracted while API responses stay
+   stable.
+4. **Separate GPU integration and storage.** In progress: calendar fetching and
+   caching are extracted. Next, move GPU login/profile and absence retrieval
+   behind the same integration boundary, then separate persistence.
 5. **Update deployment and remove compatibility code.** Change the service
    entry point only after local startup and the deployment health check use the
    new modules successfully.
