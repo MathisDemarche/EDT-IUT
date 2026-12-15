@@ -3,10 +3,11 @@
 ## Current shape
 
 Satellys is a small Python web server with a PWA frontend. `app/backend/proxy.py`
-owns HTTP routes and response handling; encrypted persistence, GPU/Calypso
-access, and parsing live in focused backend modules. The frontend keeps markup
-and Alpine bindings in `app/frontend/index.html`, with styling and behavior in
-separate assets.
+starts the server; HTTP routes and response handling live in
+`app/backend/http_handler.py`. Encrypted persistence, GPU/Calypso access, and
+parsing live in focused backend modules. The frontend keeps markup and Alpine
+bindings in `app/frontend/index.html`, with styling and behavior in separate
+assets.
 
 The first change separates the frontend assets while keeping the existing
 routes, DOM, API payloads, and deployment entry point intact:
@@ -23,7 +24,8 @@ live in `app/backend/gpu_client.py`; calendar retrieval and its short-lived
 cache live in `app/backend/schedule_service.py`; Calypso calls and grade
 normalization live in `app/backend/calypso_client.py` and
 `app/backend/grades.py`; encrypted sessions and student planning data live in
-`app/backend/storage.py`. The HTTP handler keeps the existing API responses.
+`app/backend/storage.py`; HTTP routes and response formatting live in
+`app/backend/http_handler.py`. The existing API responses are preserved.
 
 ## Target shape
 
@@ -65,9 +67,9 @@ app/
    stable.
 4. **Separate GPU integration and storage.** Done: GPU calendar fetching/cache,
    login/profile/absence retrieval, and encrypted persistence are extracted.
-5. **Update deployment and remove compatibility code.** Change the service
-   entry point only after local startup and the deployment health check use the
-   new modules successfully.
+5. **Update deployment and remove compatibility code.** The systemd entry point
+   remains `app/backend/proxy.py`; it now only starts the HTTP server and expiry
+   worker. Remove compatibility imports after the module layout settles.
 
 Each step should be a separate reviewable change. Keep the existing single
 server deployment until measurements or operational needs justify distributing
