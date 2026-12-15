@@ -879,11 +879,23 @@
                             if (session.authenticated && session.numeroEtudiant) {
                                 this.numEtudiant = session.numeroEtudiant;
                                 this.password = '';
-                                this.loading = true;
-                                this.startupMessage = 'Reconnexion sécurisée…';
-                                try {
-                                    await this.chargerEmploiDuTempsDynamique();
-                                    this.isLoggedIn = true;
+                                this.isLoggedIn = true;
+                                this.offlineMode = false;
+                                const cachedWeek = Boolean(this.edtParSemaine[this.cleSemaine()]);
+                                if (cachedWeek) {
+                                    this.edt = this.edtParSemaine[this.cleSemaine()];
+                                    this.chargerEmploiDuTempsDynamique(this.semaine, true).catch(error => {
+                                        console.warn('Actualisation EDT différée.', error);
+                                        this.offlineMode = true;
+                                    });
+                                } else {
+                                    this.loading = true;
+                                    this.startupMessage = 'Reconnexion sécurisée…';
+                                    try { await this.chargerEmploiDuTempsDynamique(this.semaine, true); }
+                                    catch (error) { this.isLoggedIn = false; this.offlineMode = true; throw error; }
+                                    finally { this.loading = false; }
+                                }
+                                {
                                     const today = this.jourDansFuseau(new Date());
                                     if (this.edt[today]) this.activeDay = today;
                                     const next = this.semaineDecalee(1);
@@ -892,13 +904,6 @@
                                     this.chargerDevoirs();
                                     this.chargerMarquagesCours();
                                     if (this.calypsoSessionReady) this.chargerNotes();
-                                } catch (error) {
-                                    this.isLoggedIn = false;
-                                    this.authError = error instanceof Error ? error.message : 'Reconnexion impossible. Reconnecte-toi.';
-                                    networkUnavailable = true;
-                                    this.restaurerHorsLigne();
-                                } finally {
-                                    this.loading = false;
                                 }
                             }
                         }
